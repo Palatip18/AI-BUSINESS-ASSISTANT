@@ -53,16 +53,17 @@ Future development targets that extend the product beyond Phase 1:
 | Feature | Target capability |
 | --- | --- |
 | Service Booking & Queue Management | Support appointment-based and walk-in businesses such as salons, repair shops and car washes; manage services, durations, staff/resource schedules, bookings, rescheduling, cancellations, check-in and queue status. Backend validates availability and prevents duplicate bookings. |
-| Omnichannel Integration | Add Facebook, TikTok and Instagram communication and sales channels subject to platform access. |
+| Omnichannel Integration | Add Facebook Messenger, Instagram DM and TikTok subject to platform access, consolidate messages in the store inbox, and reuse the AI engine and store business data. |
 | Live Commerce | Receive live-commerce orders, consolidate items and link customer identities across channels using verified information. |
 | Automated Payment Verification | Verify payments through authorized providers and handle exceptions. |
 | Automated Daily Reporting | Generate scheduled sales, fulfillment and outstanding-work summaries. |
+| Online Storefront and AI Live Chat | Display products, accept orders and let customers chat with AI on the store website, with conversation history retained in the store's system. |
 
 Extension approach: share account, store authorization, customer, messaging, knowledge base, AI tools, support cases and audit modules. Separate commerce business logic from booking and queue workflows.
 
 ### 2.4 Phase 1 delivery scope
 
-The release supports sales through LINE OA, from product inquiries and order intake to payment verification and fulfillment. Store Owners and Store Staff use the store dashboard; Platform Owners and Platform Staff use a separate administration interface.
+Phase 1 uses LINE OA as the sole customer messaging channel, with one independently connected LINE OA per store. The release supports sales from product inquiries and order intake to payment verification and fulfillment. Store Owners and Store Staff use the store dashboard; Platform Owners and Platform Staff use a separate administration interface.
 
 Payments use bank transfers according to store settings and manual verification by the Store Owner. Staff record shipping carriers and tracking numbers. PostgreSQL and pgvector store business data and RAG knowledge.
 
@@ -254,7 +255,7 @@ External integrations require authorized credentials and explicit spending limit
 | ID | Requirement |
 | --- | --- |
 | NFR-01 | Thai-first, responsive desktop/mobile; accessible forms and clear loading/empty/error states. |
-| NFR-02 | Persistent DB; restart does not lose committed business data; migrations and repeatable synthetic seed. |
+| NFR-02 | Persistent DB; restart does not lose committed business data; migrations and repeatable synthetic seed for at least two stores, including related products, customers, orders, inventory, conversations and knowledge. Include overlapping SKU codes with different prices, stock and policies to test isolation. |
 | NFR-03 | Bounded pagination/payloads/timeouts/retries; avoid long-running unbounded model loops. Bound knowledge text/chunk size, retrieval top-k and LLM context; configure model names and embedding dimensions consistently and track usage. |
 | NFR-04 | Maintainable readable TypeScript, Ponytail/KISS, module boundaries, minimal dependencies, formatter/lint/typecheck/build. |
 | NFR-05 | Document API contracts, setup/env, deployment, data flow, tests, limitations. |
@@ -287,7 +288,7 @@ External integrations require authorized credentials and explicit spending limit
 | AC-13 | Real LINE/OpenAI/R2 integrations, including LLM and embedding calls, tested separately and end-to-end within approved budget; if unavailable mark BLOCKED, do not substitute mocked PASS. |
 | AC-14 | Clean install, migration, seed, lint/typecheck/build, unit/integration/E2E, authorization, concurrent stock, security and responsive tests; hosted smoke test and Swagger. |
 | AC-15 | Technical documentation describes the API-to-service-to-database data flow, authorization boundaries, reproducible verification steps and known limitations. |
-| AC-16 | Two independent Owners register and onboard into separate stores A and B. Both stores may use the same SKU and have distinct inventory, customers, orders, policies and reports. Duplicate/concurrent onboarding cannot create a second store for the same Owner. An invited Staff account can access only its assigned store and cannot create or join another. Attempts to access or mutate foreign records via API IDs, AI tools, file URLs, search or analytics are denied without leaking data. Verify isolated LINE routing using distinct channel fixtures and authorized live channels where available; distinguish fixture evidence from live verification. |
+| AC-16 | Two independent Owners register and onboard into separate stores A and B. Both stores may use the same SKU and have distinct inventory, customers, orders, policies and reports. Duplicate/concurrent onboarding cannot create a second store for the same Owner. An invited Staff account can access only its assigned store and cannot create or join another. Attempts to access or mutate foreign records via API IDs, AI tools, file URLs, search or analytics are denied without leaking data. Connect at least two authorized live LINE OA accounts, one each for stores A and B. Test live inbound messages and replies for both stores; verify that messages, AI context, knowledge, orders and replies remain in the correct store and channel. Reject duplicate channel binding and signatures from the other channel. Report live and fixture results separately. |
 | AC-17 | Approve knowledge for two stores, generate real embeddings, retrieve relevant approved chunks for Thai paraphrased questions, and verify that retrieved evidence supports the LLM answer. Record model, retrieved source/version IDs and response. Distinguish live verification from fixtures. |
 | AC-18 | Retrieval excludes foreign, draft, archived, superseded or unsuccessfully indexed knowledge; editing/archiving invalidates previous chunks. With missing evidence, retrieval failure or conflicting information the system clarifies or hands off; canonical live-data tools take precedence over stale knowledge. |
 | AC-19 | Prompt-injection text in retrieved chunks cannot override instructions, access another store/customer, confirm payment or change business state. Staff can inspect only their own store's indexing status and retrieval trace. |
