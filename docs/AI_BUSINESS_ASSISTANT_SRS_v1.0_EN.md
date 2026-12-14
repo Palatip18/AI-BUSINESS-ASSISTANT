@@ -39,11 +39,13 @@ Store customers contact the store through LINE OA to ask about products, place o
 - Order lifecycle: confirmation, atomic stock reservation, expiry/cancel release, payment evidence and manual verification, shipping details, ready-to-ship, shipment and completion.
 - Customer profiles tied to verified channel identity; conversation history; support cases and manual replies subject to available channel permissions.
 - Dashboard from actual DB (orders, verified sales, outstanding, stock, open cases); audit trail.
-- External integrations: LINE Messaging API (communication), OpenAI API (LLM and embeddings), Cloudflare R2 (private evidence storage) and Google Identity (authentication). Verify availability, access and authorized usage budget before live calls.
+- External integrations: LINE Messaging API (communication), OpenAI API (LLM and embeddings), Cloudflare R2 (private evidence and knowledge document storage) and Google Identity (authentication). Verify availability, access and authorized usage budget before live calls.
 - Real API, DB, responsive UI, Swagger, tests, README, deploy/smoke verification.
 
 - Store Owner AI on/off control; continue recording incoming messages while AI is disabled.
 - Per-store service-credit wallets with simulated manual and automatic QR top-ups, balance enforcement, actual token usage metering, credit deductions and transaction history. Phase 1 does not accept real money for credit top-ups.
+
+- Knowledge base supports manual form entry and text-extractable PDF, DOCX and TXT document imports, reviewed and approved before RAG indexing.
 
 ### 2.2 Phase 1 — Additional features (Should)
 - English chat, product image management, configurable low-stock alerts, canned staff replies, richer analytics.
@@ -59,6 +61,7 @@ Future development targets that extend the product beyond Phase 1:
 | Omnichannel Integration | Add Facebook Messenger, Instagram DM and TikTok subject to platform access, consolidate messages in the store inbox, and reuse the AI engine and store business data. |
 | Live Commerce | Receive live-commerce orders, consolidate items and link customer identities across channels using verified information. |
 | Real-money Credit Top-ups | Connect payment channels, verify actual transactions and automatically credit the wallet. |
+| Extended Knowledge Import | Import content from authorized URLs and extract text from scanned documents with OCR for review before knowledge-base updates. |
 | Automated Daily Reporting | Generate scheduled sales, fulfillment and outstanding-work summaries. |
 | Online Storefront and AI Live Chat | Display products, accept orders and let customers chat with AI on the store website, with conversation history retained in the store's system. |
 
@@ -155,11 +158,12 @@ Customers have no application account or user role. They communicate with the st
 | FR-04.05 | Customer explicitly confirms current product/variant/quantity/price/shipping fee summary before Backend reserves stock and creates actionable order; for chat confirmation bind the trusted incoming event, pending draft version and customer. Model output alone cannot authorize reservation or payment. Manual staff order requires explicit authorized confirmation with audit actor. |
 | FR-04.06 | Unknown, disputed, risky or unsupported requests create/reuse support case with customer-reported vs verified facts and reason. Staff can resolve case; no false promises. |
 | FR-04.07 | Record AI run metadata, source/tool references, decision, error and cost/usage where available; redact secrets/PII. Restore conversation and unresolved cases from DB on reload/restart. Limit default agent loop to 4 tool rounds and 6 model calls per turn, with bounded deadline compatible with LINE reply constraints; on timeout send a safe fallback only if a valid reply token remains. Bounded calls, token and retry limits. |
-| FR-04.08 | Owner manages store knowledge as text (create, read, update, archive, approve and manage effective status). Maintain version and indexing status. Only approved, effective, successfully indexed current versions may be retrieved. Editing or archiving invalidates superseded chunks; failed indexing is visible and may be retried. |
+| FR-04.08 | Store Owner manages knowledge from text forms or imported documents (create, read, update, archive, approve and manage effective status). Maintain version and indexing status. Only approved, effective, successfully indexed current versions may be retrieved. Editing or archiving invalidates superseded chunks; failed indexing is visible and may be retried. |
 | FR-04.09 | RAG ingestion: split approved knowledge text into bounded chunks, generate embeddings using the configured embedding model, and store vectors in PostgreSQL with pgvector, alongside merchant_id, knowledge item/version, chunk ID and model metadata. Reindex when knowledge or the embedding model changes; never mix incompatible embedding spaces. Use the existing database, not a separate vector service. |
 | FR-04.10 | RAG retrieval: generate a query embedding using the compatible model, filter by the verified store and approved/effective/current/indexed knowledge before ranking, retrieve a bounded top-k by semantic similarity, and apply a relevance threshold validated on test data. Supply the retrieved excerpts and source identifiers to the LLM as untrusted reference data, not instructions. If relevant knowledge is absent or retrieval fails, clarify, use an authorized live-data tool where appropriate, or hand off; never invent a policy. |
 | FR-04.11 | Record retrieved source/chunk IDs and versions, retrieval outcome and tool references in the authorized store's AI trace; expose the sources for staff review. The LLM generates a grounded response with bounded context, not autonomous business-state changes. Allow authorized staff to inspect indexing status and test knowledge retrieval for their own store. |
 | FR-04.12 | Store Owner can enable/disable AI store-wide; default disabled until enabled. While disabled, persist incoming LINE messages but do not invoke AI for replies or automatic business actions, or send pending AI replies. Check state before model calls, business mutations and message delivery. Record completed work accurately. On re-enable, handle eligible new messages without automatically replaying backlog; human takeover and insufficient-credit blocks remain effective. |
+| FR-04.13 | Store Owner adds knowledge using forms (policies, FAQs, product information) or uploads PDF, DOCX and TXT. Validate file type, size and content, store originals privately per tenant, and extract text without executing instructions or macros. Show extracted text for review/editing before approval. Reuse the same chunking and embedding pipeline as manual text. Record source filename, version and available page/location metadata. Corrupt, password-protected, non-text-extractable or failed imports display reasons and remain unindexed. Phase 1 supports text-based PDFs and DOCX; scanned-document OCR and URL imports are future capabilities. |
 
 ### 4.5 Order lifecycle (FR-05)
 | ID | Requirement |
@@ -259,7 +263,7 @@ Logical data model; keys, constraints and indexes are specified in the ERD and d
 - Product, ProductVariant, StockMovement
 - CreditWallet, CreditTopUp, CreditLedger, CreditHold, ServiceRate, UsageRecord, ServiceEntitlement, PaymentVerification
 - Order, OrderItem, Payment, EvidenceFile, ShippingRecord, OrderEvent
-- KnowledgeItem (version, approval/effective and indexing state), KnowledgeChunk (merchant_id, knowledge item/version, chunk text, vector, embedding model metadata), SupportCase, SupportCaseEvent, AiRun (retrieval sources/tool references), AuditLog
+- KnowledgeDocument (merchant_id, private object reference, file type, filename, version, extraction status), KnowledgeItem (source, version, approval/effective and indexing state), KnowledgeChunk (merchant_id, knowledge item/version, chunk text, vector, embedding model metadata), SupportCase, SupportCaseEvent, AiRun (retrieval sources/tool references), AuditLog
 - MerchantNotification if required by approved scope; otherwise derive issues from real records.
 Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:N scoped domain records; Customer 1:N orders/conversations; Order 1:N items/payment attempts/events; support case links only same-store resources. Preserve FK, uniqueness, status checks, tenant-aware constraints and useful indexes. The ERD specifies the final entity structure.
 
@@ -272,7 +276,7 @@ Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:
 | LINE Messaging API | communication | webhook/reply/customer channel | planned; integration verification pending |
 | OpenAI API | AI | LLM, text embeddings for RAG, and tool calling | planned; integration verification pending |
 | Google Identity | authentication (OIDC) | alternative sign-in for all four application roles | configuration/live verification pending |
-| Cloudflare R2 | object storage | private payment evidence | proposed; verify budget/config |
+| Cloudflare R2 | object storage | private payment evidence and knowledge documents | proposed; verify budget/config |
 External integrations require authorized credentials and explicit spending limits. No automatic billing activation.
 
 ## 9. Non-functional requirements (NFR) and security (SEC)
@@ -280,7 +284,7 @@ External integrations require authorized credentials and explicit spending limit
 | --- | --- |
 | NFR-01 | Thai-first, responsive desktop/mobile; accessible forms and clear loading/empty/error states. |
 | NFR-02 | Persistent DB; restart does not lose committed business data; migrations and repeatable synthetic seed for at least two stores, including related products, customers, orders, inventory, conversations and knowledge. Include overlapping SKU codes with different prices, stock and policies to test isolation. |
-| NFR-03 | Bounded pagination/payloads/timeouts/retries; avoid long-running unbounded model loops. Bound knowledge text/chunk size, retrieval top-k and LLM context; configure model names and embedding dimensions consistently and track usage. |
+| NFR-03 | Bounded pagination/payloads/timeouts/retries; avoid long-running unbounded model loops. Bound knowledge text/chunk size, retrieval top-k and LLM context; configure model names and embedding dimensions consistently and track usage. Bound document size, page count, extracted text and parsing time before embedding. |
 | NFR-04 | Maintainable readable TypeScript, Ponytail/KISS, module boundaries, minimal dependencies, formatter/lint/typecheck/build. |
 | NFR-05 | Document API contracts, setup/env, deployment, data flow, tests, limitations. |
 | SEC-01 | Secure password hashing, signed expiring session/JWT, protected routes, deny by default, rate limit auth and AI; no shared demo password as actual auth. For Google OIDC use a maintained library, validated state/nonce and PKCE as applicable, strict callback URLs, server-side ID-token signature/issuer/audience/expiry checks, verified email when relied upon, stable issuer/subject identity, minimal scopes, and no automatic account linking by email. Never expose OAuth secrets or tokens to AI, browser logs or public session payloads. |
@@ -288,7 +292,7 @@ External integrations require authorized credentials and explicit spending limit
 | SEC-03 | DTO/schema validation, parameterized ORM, safe errors, XSS/CSRF/CORS/security headers as applicable, input size limits. |
 | SEC-04 | Secrets only server env; no key/token/PII in repo/client/logs; .env.example blank values; HTTPS when hosted. |
 | SEC-05 | Raw LINE signature validation, trusted shop/channel mapping, deduplication, bounded processing, explicit delivery failure. |
-| SEC-06 | Private R2 objects, file type/content/size checks, short-lived authorized URLs, no public evidence. |
+| SEC-06 | Private R2 objects, file type/content/size checks, short-lived authorized URLs, no public evidence. Enforce tenant authorization on knowledge document access and extraction; use non-executing parsers and reject invalid or oversized files. |
 | SEC-07 | AI prompt injection resistance: untrusted messages and retrieved knowledge, scoped tools, validate structured output, human/customer approval, no arbitrary commands, budget caps. Enforce tenant and approval/version filters before vector ranking and again before LLM context assembly. Keep retrieved text separate from trusted instructions; do not embed credentials or customer payment/address data in the knowledge base. |
 | SEC-08 | Transactions/constraints/idempotency for reserve/release/pay/confirm; test concurrency and stale state. Apply equivalent constraints to credit top-ups, holds, charges and releases; validate wallet authorization and transaction verification server-side. |
 | SEC-09 | Redact logs, restrict customer data, synthetic demo data only; proposed retention: purge test evidence and messages after 30 days or earlier when no longer needed, except sanitized audit metadata; require documented retention/access policy and applicable privacy compliance review before actual customer data use. |
@@ -322,6 +326,7 @@ External integrations require authorized credentials and explicit spending limit
 | AC-23 | Test both simulated top-up paths: Platform Owner review/approval and QR with server-side simulated automatic confirmation. Success credits exactly once; pending/failed results do not credit. Reject client-asserted success and foreign wallet access. Clearly label simulation and accept no real money. Reconcile actual usage charges to ledger, prevent concurrent holds beyond balance and duplicate charges, and release unused holds. |
 | AC-24 | Insufficient credits block paid calls while incoming messages and manual operations continue. Top-up resumes eligible new messages only if AI is enabled. Missing usage must be reconciled without fabricated quantities. |
 | AC-25 | AI extracts slip details and compares amount but cannot mark paid from image alone. Store Owner verifies actual transfer. When the paid add-on is enabled and provider ready, test real transactions with recipient, amount and reference validation, no duplicate confirmation/charge; errors or mismatch go to manual review. Distinguish live add-on results from fixtures. |
+| AC-26 | Test manual knowledge forms and text-based PDF, DOCX and TXT imports. Verify extraction and source references; embeddings and retrieval require approval. Test unsupported/corrupt files, image-only scans, cross-tenant document access and document version updates. Failed or unapproved imports must not be retrievable. |
 
 Proposed AI evaluation: small synthetic conversation suite covering FAQ, availability, multi-turn order, ambiguity/correction, own order status, insufficient knowledge, dispute, malicious instruction and cross-customer access. Include semantic paraphrases, expected source retrieval, stale/archived knowledge, missing evidence, conflicting knowledge versus live tools, and cross-store retrieval. Report retrieval relevance and grounded answer correctness separately, alongside task completion, required clarification/escalation, unsafe action rate and cost; record exact model, commit, fixture, expected/actual. Report measured results only. Mock and live tests separated.
 
