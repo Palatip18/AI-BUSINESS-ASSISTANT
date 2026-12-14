@@ -1,264 +1,288 @@
-# Software Requirements Specification (SRS)
-## AI Business Assistant — AI-Powered Customer Service and Back-Office Management System
+# เอกสารข้อกำหนดความต้องการของระบบ (SRS)
+## AI Business Assistant — ระบบผู้ช่วยบริการลูกค้าและบริหารงานหลังบ้านด้วยปัญญาประดิษฐ์
 
-Version: 1.0  
-Status: Proposed MVP requirements; implementation and verification pending.
+ฉบับที่ 1.0  
+ภาษา: ไทย ([ฉบับภาษาอังกฤษ](AI_BUSINESS_ASSISTANT_SRS_v1.0_EN.md))  
+สถานะ: ข้อกำหนดสำหรับผลิตภัณฑ์รุ่นแรก อยู่ระหว่างเตรียมการพัฒนาและตรวจสอบระบบ
 
-## 1. Introduction
+## 1. บทนำ
 
-### 1.1 Purpose
-ระบบบริหารคำสั่งซื้อและบริการลูกค้าสำหรับร้านค้าออนไลน์ไทยที่ขายสินค้าผ่านแชท โดยรวมระบบบริหารคำสั่งซื้อและบริการลูกค้าด้วย AI ไว้ในแอปพลิเคชันเดียว ลดการตอบคำถามซ้ำ การจดออเดอร์ผิด การขายเกินสต็อก และการสลับหน้าจอของแอดมิน
+### 1.1 วัตถุประสงค์
+ระบบบริหารคำสั่งซื้อและบริการลูกค้าด้วยปัญญาประดิษฐ์สำหรับร้านค้าออนไลน์ไทยที่ขายสินค้าผ่านช่องทางสนทนา โดยลดการตอบคำถามซ้ำ การบันทึกคำสั่งซื้อผิด การขายเกินจำนวนสินค้าคงคลัง และการสลับหน้าจอของพนักงาน
 
-### 1.2 Product positioning and business problem
-วิสัยทัศน์ผลิตภัณฑ์: ผู้ช่วย AI สำหรับบริการลูกค้าและบริหารงานหลังบ้าน โดยใช้ข้อมูลธุรกิจที่ตรวจสอบได้และกฎที่ควบคุมโดย Backend ใน Phase 1 มุ่งเน้นการบริหารร้านค้าออนไลน์ผ่าน LINE OA และในอนาคตจะขยายความสามารถให้รองรับระบบจัดการคิวและการจองสำหรับร้านค้าที่มีการให้บริการแบบนัดหมายหรือเข้าคิว
+### 1.2 วิสัยทัศน์ผลิตภัณฑ์และปัญหาทางธุรกิจ
+ผลิตภัณฑ์เป็นผู้ช่วย AI สำหรับบริการลูกค้าและบริหารงานหลังบ้าน โดยใช้ข้อมูลธุรกิจที่ตรวจสอบได้และกฎที่ควบคุมโดยระบบฝั่งเซิร์ฟเวอร์ ระยะที่ 1 มุ่งเน้นร้านค้าออนไลน์ผ่าน LINE OA และมีเป้าหมายในอนาคตเพื่อรองรับระบบจัดการคิวและการจองสำหรับร้านค้าที่ให้บริการแบบนัดหมายหรือเข้าคิว
 
-ลูกค้าถามราคา สี ขนาด สต็อก วิธีชำระเงิน และสถานะจัดส่งผ่านข้อความอิสระ พนักงานต้องค้นข้อมูล ยืนยันคำสั่งซื้อ จองสินค้า ตรวจชำระเงิน และส่งต่อเคสให้คนรับผิดชอบเอง ข้อมูลที่แยกกันทำให้เสี่ยงตอบผิดหรือทำรายการซ้ำ
+ลูกค้าถามราคา สี ขนาด สินค้าคงเหลือ วิธีชำระเงิน และสถานะจัดส่งผ่านข้อความอิสระ พนักงานต้องค้นข้อมูล ยืนยันคำสั่งซื้อ จองสินค้า ตรวจสอบการชำระเงิน และส่งต่อปัญหาด้วยตนเอง ข้อมูลที่กระจัดกระจายเพิ่มความเสี่ยงต่อการตอบผิดและทำรายการซ้ำ
 
-### 1.3 Objectives
-- ลูกค้าได้รับคำตอบจากข้อมูลร้านและสินค้าจริงในระบบ ไม่ใช่ FAQ แบบตายตัว
-- AI ช่วยตีความบทสนทนาและสั่งงานผ่านเครื่องมือที่จำกัดสิทธิ์ โดย Backend เป็นผู้คำนวณราคา ตรวจสต็อก และควบคุมการเปลี่ยนสถานะ
-- พนักงานตรวจสอบคำสั่งซื้อ หลักฐานการชำระเงิน เคสที่ AI ทำไม่ได้ และจัดส่งจากหน้าจอเดียว
-- เก็บข้อมูลและประวัติใน PostgreSQL อย่างถูกต้องและตรวจสอบย้อนหลังได้
-- ประเมินคุณภาพการทำงานและผลลัพธ์ทางธุรกิจจากข้อมูลการทดสอบที่ตรวจสอบได้
+### 1.3 เป้าหมาย
+- ลูกค้าได้รับคำตอบจากข้อมูลร้านและสินค้าจริงแทนชุดคำถามและคำตอบตายตัว
+- AI ตีความบทสนทนาและใช้เครื่องมือตามขอบเขตสิทธิ์ โดยระบบฝั่งเซิร์ฟเวอร์คำนวณราคา ตรวจสอบสินค้าคงคลัง และควบคุมการเปลี่ยนสถานะ
+- พนักงานตรวจสอบคำสั่งซื้อ หลักฐานการชำระเงิน เรื่องที่ส่งต่อ และการจัดส่งจากหน้าจอเดียว
+- จัดเก็บข้อมูลและประวัติใน PostgreSQL อย่างถาวรและตรวจสอบย้อนหลังได้
+- ประเมินคุณภาพการดำเนินงานและผลลัพธ์ทางธุรกิจจากหลักฐานการทดสอบที่ตรวจสอบได้
 
-### 1.4 Stakeholders
-เจ้าของร้าน (Owner), พนักงาน (Staff), ลูกค้า LINE OA (Customer)
+### 1.4 ผู้เกี่ยวข้อง
+เจ้าของร้าน (Owner) พนักงาน (Staff) และลูกค้า (Customer) ที่ติดต่อผ่าน LINE OA
 
-## 2. Product scope and roadmap
+## 2. ขอบเขตผลิตภัณฑ์และแผนพัฒนาในอนาคต
 
-### 2.1 Phase 1 — Core features (Must)
-- Multi-tenant application with one store per independent Owner account; email/password or Google Login (OpenID Connect), logout, per-store Owner/Staff authorization and strict data isolation. An invited Staff account belongs to the inviting store only. Phase 1 uses a single-store workspace per account.
-- Product catalog, SKU/variants, prices, available/reserved stock and stock adjustments.
-- LINE OA inbound chat/reply and unified internal inbox; admin can create an order manually.
-- Real AI customer support: interpret Thai messages, answer from approved knowledge and scoped tools, clarify missing information, suggest structured orders, ask customer confirmation; escalate uncertain cases.
-- Order lifecycle: confirmation, atomic stock reservation, expiry/cancel release, payment evidence and manual verification, shipping details, ready-to-ship, shipment and completion.
-- Customer profiles tied to verified channel identity; conversation history; support cases and manual replies subject to available channel permissions.
-- Dashboard from actual DB (orders, verified sales, outstanding, stock, open cases); audit trail.
-- Three distinct external service types selected for Phase 1: LINE Messaging API (communication), OpenAI API (AI), Cloudflare R2 (private evidence storage). Verify availability, access and authorized usage budget before live calls.
-- Real API, DB, responsive UI, Swagger, tests, README, deploy/smoke verification.
+### 2.1 ระยะที่ 1 — ความสามารถหลักที่ต้องส่งมอบ
+- รองรับหลายร้านค้าในแอปพลิเคชันเดียว เจ้าของร้านแต่ละบัญชีมีร้านของตนเองหนึ่งร้าน สมัครและเข้าสู่ระบบด้วยอีเมลและรหัสผ่านหรือ Google ผ่าน OpenID Connect ออกจากระบบ กำหนดสิทธิ์เจ้าของร้านและพนักงาน และแยกข้อมูลตามร้าน พนักงานที่ได้รับเชิญเป็นสมาชิกของร้านที่เชิญเท่านั้น ผู้ใช้แต่ละบัญชีมีพื้นที่ทำงานของร้านเดียว
+- จัดการรายการสินค้า รหัสสินค้า (SKU) ตัวเลือกสินค้า ราคา จำนวนพร้อมขาย จำนวนจอง และการปรับยอดสินค้าคงคลัง
+- รับและตอบข้อความ LINE OA พร้อมกล่องข้อความรวมสำหรับพนักงาน และสร้างคำสั่งซื้อด้วยตนเองได้
+- บริการลูกค้าด้วยโมเดลภาษาขนาดใหญ่ (LLM) ร่วมกับการค้นคืนข้อมูลเพื่อประกอบการสร้างคำตอบ (RAG) และการเรียกใช้เครื่องมือตามสิทธิ์ เข้าใจภาษาไทย ค้นความรู้ที่ได้รับอนุมัติ ใช้ข้อมูลธุรกิจปัจจุบัน ถามข้อมูลที่ขาด เสนอคำสั่งซื้อ ขอคำยืนยัน และส่งต่อข้อยกเว้น
+- จัดการวงจรคำสั่งซื้อ ตั้งแต่ยืนยัน จองสินค้าในธุรกรรมเดียว คืนยอดจองเมื่อหมดอายุหรือยกเลิก รับหลักฐานและตรวจสอบการชำระเงินโดยเจ้าของร้าน รับข้อมูลจัดส่ง เตรียมจัดส่ง บันทึกการจัดส่ง และปิดคำสั่งซื้อ
+- จัดการลูกค้าที่ผูกกับตัวตนจากช่องทางที่ตรวจสอบแล้ว ประวัติสนทนา เรื่องที่ส่งต่อ และการตอบกลับโดยพนักงานตามสิทธิ์ของช่องทาง
+- หน้าสรุปข้อมูลจากฐานข้อมูลจริง ได้แก่ คำสั่งซื้อ ยอดขายที่ยืนยันแล้ว ยอดค้างชำระ สินค้าที่จอง และเรื่องที่ยังไม่ปิด พร้อมประวัติตรวจสอบ
+- เชื่อมต่อ LINE Messaging API สำหรับการสื่อสาร OpenAI API สำหรับ LLM และการสร้างเวกเตอร์ข้อความ Cloudflare R2 สำหรับจัดเก็บหลักฐานแบบส่วนตัว และ Google Identity สำหรับการยืนยันตัวตน ตรวจสอบความพร้อม สิทธิ์ และวงเงินที่ได้รับอนุญาตก่อนใช้งานจริง
+- พัฒนา API และฐานข้อมูลจริง หน้าจอที่ปรับตามขนาดอุปกรณ์ เอกสาร Swagger การทดสอบ คู่มือ README และตรวจสอบการนำระบบขึ้นใช้งาน
 
-### 2.2 Phase 1 — Additional features (Should)
-- English chat, product image management, configurable low-stock alerts, canned staff replies, richer analytics.
-- Optional external bank-slip verification, only with approved provider, budget and real verification evidence; not a prerequisite for manual verification.
+### 2.2 ระยะที่ 1 — ความสามารถเพิ่มเติม
+- การสนทนาภาษาอังกฤษ การจัดการรูปสินค้า การตั้งค่าแจ้งเตือนสินค้าคงเหลือต่ำ ข้อความตอบกลับสำเร็จรูปสำหรับพนักงาน และการวิเคราะห์ข้อมูลเพิ่มเติม
+- การตรวจสอบสลิปผ่านผู้ให้บริการภายนอกเป็นทางเลือกเมื่อได้รับอนุมัติผู้ให้บริการ งบประมาณ และมีหลักฐานการตรวจสอบจริง โดยไม่เป็นเงื่อนไขบังคับของการตรวจสอบด้วยเจ้าของร้าน
 
-### 2.3 Future target features (Product Roadmap)
+### 2.3 ความสามารถเป้าหมายในอนาคต
 
-ฟีเจอร์เป้าหมายในอนาคตสำหรับขยายความสามารถของผลิตภัณฑ์ โดยแยกจากรายการส่งมอบ Phase 1:
+ความสามารถสำหรับขยายผลิตภัณฑ์ โดยแยกจากรายการส่งมอบระยะที่ 1
 
-| Feature | Target capability |
+| ความสามารถ | เป้าหมาย |
 | --- | --- |
-| Service Booking & Queue Management | รองรับร้านค้าที่ให้บริการแบบนัดหมายหรือเข้าคิว เช่น ร้านเสริมสวย ร้านซ่อม และคาร์แคร์ จัดการรายการบริการ ระยะเวลา ตารางพนักงานและทรัพยากร การจอง เลื่อนนัด ยกเลิก เช็กอิน และสถานะคิว โดย Backend ตรวจสอบเวลาว่างและป้องกันการจองซ้ำ |
-| Omnichannel Integration | เพิ่มช่องทางสื่อสารและขายสินค้าผ่าน Facebook, TikTok และ Instagram ตามสิทธิ์การเชื่อมต่อของแต่ละแพลตฟอร์ม |
-| Live Commerce | รับคำสั่งซื้อจากการไลฟ์ขายสินค้า รวบรวมรายการสั่งซื้อ และเชื่อมโยงตัวตนลูกค้าข้ามช่องทางด้วยข้อมูลที่ยืนยันได้ |
-| Automated Payment Verification | ตรวจสอบการชำระเงินผ่านผู้ให้บริการที่ได้รับอนุญาตและรองรับการจัดการข้อยกเว้น |
-| Automated Daily Reporting | สรุปรายงานยอดขาย รายการสินค้าพร้อมจัดส่ง และงานที่ต้องดำเนินการตามเวลาที่กำหนด |
+| ระบบจองและจัดการคิว | รองรับร้านค้าที่ให้บริการแบบนัดหมายหรือเข้าคิว เช่น ร้านเสริมสวย ร้านซ่อม และคาร์แคร์ จัดการรายการบริการ ระยะเวลา ตารางพนักงานและทรัพยากร การจอง เลื่อนนัด ยกเลิก ลงทะเบียนเข้ารับบริการ และสถานะคิว โดยระบบฝั่งเซิร์ฟเวอร์ตรวจสอบเวลาว่างและป้องกันการจองซ้ำ |
+| ระบบเชื่อมต่อหลายช่องทาง | เพิ่มช่องทางสื่อสารและขายสินค้าผ่าน Facebook, TikTok และ Instagram ตามสิทธิ์ของแต่ละแพลตฟอร์ม |
+| ระบบรับคำสั่งซื้อจากการไลฟ์ | รับคำสั่งซื้อจากการไลฟ์ขายสินค้า รวบรวมรายการ และเชื่อมโยงตัวตนลูกค้าข้ามช่องทางด้วยข้อมูลที่ยืนยันได้ |
+| ระบบตรวจสอบการชำระเงินอัตโนมัติ | ตรวจสอบการชำระเงินผ่านผู้ให้บริการที่ได้รับอนุญาตและจัดการข้อยกเว้น |
+| ระบบรายงานประจำวันอัตโนมัติ | สรุปยอดขาย รายการจัดส่ง และงานคงค้างตามเวลาที่กำหนด |
 
-แนวทางการต่อยอด: ใช้ระบบบัญชีผู้ใช้ สิทธิ์ร้านค้า ข้อมูลลูกค้า ช่องทางสนทนา Knowledge Base, AI Tools, Support Case และ Audit Trail ร่วมกัน โดยแยก Business Logic สำหรับการขายสินค้าออกจากการจองและจัดการคิว
+แนวทางการต่อยอด: ใช้ระบบบัญชีผู้ใช้ สิทธิ์ร้านค้า ข้อมูลลูกค้า ช่องทางสนทนา ฐานความรู้ เครื่องมือ AI ระบบส่งต่อเรื่อง และประวัติตรวจสอบร่วมกัน โดยแยกกฎการขายสินค้าออกจากการจองและจัดการคิว
 
-### 2.4 Phase 1 scope boundaries
+### 2.4 ขอบเขตการส่งมอบระยะที่ 1
 
-Phase 1 focuses on the commerce and LINE OA workflow. Public storefronts, online checkout/payment gateways, autonomous money movement/refunds, unverified bank automation, shipping carrier APIs, accounting/ERP, subscription billing, full RAG/vector infrastructure, autonomous agents, source code testing, microservices and infrastructure queues are outside this release scope. Delivery and release readiness are evaluated against the acceptance criteria in Section 10.
+ระยะที่ 1 มุ่งเน้นกระบวนการขายสินค้าและ LINE OA ขอบเขตไม่รวมหน้าร้านสาธารณะ ระบบชำระเงินออนไลน์หรือผู้ให้บริการรับชำระเงิน การเคลื่อนย้ายเงินหรือคืนเงินอัตโนมัติ ระบบตรวจสอบเงินอัตโนมัติที่ยังไม่ได้รับการยืนยัน API บริษัทขนส่ง ระบบบัญชีหรือ ERP ระบบเรียกเก็บค่าสมาชิก บริการฐานข้อมูลเวกเตอร์แยกต่างหากและโครงสร้าง RAG ขั้นสูง ตัวแทน AI แบบอิสระ ระบบทดสอบซอร์สโค้ด สถาปัตยกรรมไมโครเซอร์วิส และโครงสร้างคิวงานประมวลผล ประเมินความพร้อมส่งมอบตามเกณฑ์การตรวจรับในหัวข้อ 10
 
-## 3. Roles and permissions
+## 3. บทบาทและสิทธิ์การใช้งาน
 
-Each independently registered Owner has exactly one store (Merchant). Staff accounts join that store by invitation rather than creating another store. Each onboarded application account is associated with only one store; pending onboarding has no business-data access. Roles are scoped to the associated store. LINE customers are separate channel identities, not dashboard users. Multiple stores use the same application and database, with isolated business data and settings.
+เจ้าของร้านที่สมัครโดยอิสระแต่ละรายมีร้านค้า (Merchant) หนึ่งร้าน พนักงานเข้าร่วมร้านด้วยคำเชิญแทนการสร้างร้านใหม่ บัญชีที่ตั้งค่าเริ่มต้นเสร็จสัมพันธ์กับร้านเดียว บัญชีที่ยังตั้งค่าไม่เสร็จไม่มีสิทธิ์เข้าถึงข้อมูลธุรกิจ บทบาทจำกัดตามร้านที่สังกัด ลูกค้าทาง LINE เป็นตัวตนจากช่องทางสื่อสาร แยกจากบัญชีผู้ใช้หน้าบริหาร หลายร้านใช้แอปพลิเคชันและฐานข้อมูลเดียวกัน โดยแยกข้อมูลและการตั้งค่าของแต่ละร้าน
 
-| Action | Owner | Staff | Customer |
+| การดำเนินงาน | เจ้าของร้าน | พนักงาน | ลูกค้า |
 | --- | --- | --- | --- |
-| Store settings/staff management | yes | no | no |
-| View/manage products and stock | yes | yes, same store | public catalog data through AI only |
-| Inbox/order/customer operations | yes | same store only | own channel conversation/order |
-| Confirm payment | yes | no; Owner approval | submit evidence only |
-| Shipping/update support case | yes | same store only | ask status / supply details |
-| Manage approved knowledge | yes | read only | public knowledge via AI |
-| Dashboard/audit | yes | operational view, no security audit | no |
+| ตั้งค่าร้านและจัดการพนักงาน | ได้ | ไม่ได้ | ไม่ได้ |
+| ดูและจัดการสินค้าและสินค้าคงคลัง | ได้ | ได้เฉพาะร้านตนเอง | ดูข้อมูลสินค้าสาธารณะผ่าน AI |
+| จัดการกล่องข้อความ คำสั่งซื้อ และลูกค้า | ได้ | เฉพาะร้านตนเอง | บทสนทนาและคำสั่งซื้อของตนเอง |
+| ยืนยันการชำระเงิน | ได้ | ต้องให้เจ้าของร้านอนุมัติ | ส่งหลักฐานได้ |
+| จัดส่งและปรับปรุงเรื่องที่ส่งต่อ | ได้ | เฉพาะร้านตนเอง | สอบถามสถานะหรือให้รายละเอียด |
+| จัดการฐานความรู้ที่ได้รับอนุมัติ | ได้ | อ่านได้เท่านั้น | ข้อมูลสาธารณะผ่าน AI |
+| หน้าสรุปข้อมูลและประวัติตรวจสอบ | ได้ | ดูข้อมูลการดำเนินงาน ยกเว้นประวัติตรวจสอบด้านความปลอดภัย | ไม่ได้ |
 
-Every protected request must check session, current membership, role and target resource. Customer identity from validated LINE event and shop binding, not from a name, order ID, model output or phone alone. No cross-store access. No automatic account linking based only on email.
+ทุกคำขอที่ต้องใช้สิทธิ์ต้องตรวจสอบเซสชัน สมาชิกปัจจุบัน บทบาท และทรัพยากรเป้าหมาย ตัวตนลูกค้ามาจากเหตุการณ์ LINE ที่ผ่านการตรวจสอบและการผูกร้าน ไม่ใช้ชื่อ รหัสคำสั่งซื้อ ผลลัพธ์ AI หรือโทรศัพท์เพียงอย่างเดียว ห้ามเข้าถึงข้อมูลข้ามร้านและห้ามเชื่อมบัญชีอัตโนมัติด้วยอีเมลเพียงอย่างเดียว
 
-## 4. Functional requirements
+## 4. ข้อกำหนดด้านการทำงานของระบบ
 
-### 4.1 Account and store (FR-01)
-| ID | Requirement |
+### 4.1 บัญชีผู้ใช้และร้านค้า (FR-01)
+| รหัส | ข้อกำหนด |
 | --- | --- |
-| FR-01.01 | Owner registers with email/password or Google and completes onboarding to create exactly one store and Owner membership atomically. Returning users enter their own store; repeated onboarding cannot create a second store. Passwords are securely hashed. Staff join an existing store through an expiring single-use invitation accepted by the intended authenticated account; no self-promotion, second store membership or automatic account linking. |
-| FR-01.02 | Server validates session/JWT; protect routes and APIs. |
-| FR-01.03 | Owner adds/revokes store staff, updates store settings and public sales/payment/shipping policies. Revocation takes effect on subsequent protected requests. |
-| FR-01.04 | Support multiple independent stores in the same application. Derive the store context from the authenticated account's active membership on the server; do not trust client-supplied store IDs. Each store has its own settings, staff, customers, products, inventory, orders, payment information, evidence, conversations, knowledge, AI context, cases and reports. An unbound or revoked account cannot access store data. |
-| FR-01.05 | Owner and Staff can register/sign in with Google via OpenID Connect as an alternative to email/password. Validate the Google identity server-side, map the stable issuer/subject to a local UserAccount, and issue the same application session. Google sign-in does not grant store membership, Owner privileges in an existing store, or bypass invitations. Do not automatically merge accounts solely by matching email. Explicit authenticated linking or a separate account-recovery flow is required for an existing account. Logout terminates the application session. |
-| FR-01.06 | Each store Owner can configure and disconnect the store's own LINE OA. Phase 1 supports one active LINE OA per store, not one shared OA for the entire application. A channel cannot be actively bound to two stores. Validate incoming webhook signatures with the bound channel secret before processing and send replies with the corresponding credential. Protect channel credentials server-side with encrypted storage or a server-side secret reference; never expose credentials to the browser or AI. |
+| FR-01.01 | เจ้าของร้านสมัครด้วยอีเมลและรหัสผ่านหรือ Google แล้วตั้งค่าเริ่มต้นเพื่อสร้างร้านและสมาชิกบทบาทเจ้าของร้านหนึ่งรายการในธุรกรรมเดียว ผู้ใช้เดิมเข้าสู่ร้านของตนเอง การตั้งค่าเริ่มต้นซ้ำต้องไม่สร้างร้านที่สอง รหัสผ่านจัดเก็บด้วยการแฮชอย่างปลอดภัย พนักงานเข้าร่วมร้านที่มีอยู่ผ่านคำเชิญแบบใช้ครั้งเดียวและมีวันหมดอายุ โดยบัญชีที่ยืนยันตัวตนและตรงกับผู้รับคำเชิญเป็นผู้ตอบรับ ห้ามเลื่อนสิทธิ์ตนเอง เป็นสมาชิกหลายร้าน หรือเชื่อมบัญชีอัตโนมัติ |
+| FR-01.02 | เซิร์ฟเวอร์ตรวจสอบเซสชันหรือ JWT และป้องกันการเข้าถึงเส้นทางและ API ที่ต้องใช้สิทธิ์ |
+| FR-01.03 | เจ้าของร้านเพิ่มหรือเพิกถอนสิทธิ์พนักงาน ปรับการตั้งค่าร้านและนโยบายการขาย การชำระเงิน และการจัดส่งที่เผยแพร่ได้ การเพิกถอนสิทธิ์มีผลในการเรียกใช้งานครั้งถัดไป |
+| FR-01.04 | รองรับหลายร้านอิสระในแอปพลิเคชันเดียว เซิร์ฟเวอร์กำหนดบริบทของร้านจากสมาชิกที่ยังมีสิทธิ์ของบัญชีที่ยืนยันตัวตนแล้ว ไม่เชื่อถือรหัสร้านที่ผู้ใช้ส่งมาโดยตรง แต่ละร้านมีการตั้งค่า พนักงาน ลูกค้า สินค้า สินค้าคงคลัง คำสั่งซื้อ ข้อมูลการชำระเงิน หลักฐาน บทสนทนา ฐานความรู้ บริบท AI เรื่องที่ส่งต่อ และรายงานของตนเอง บัญชีที่ยังไม่สังกัดร้านหรือถูกเพิกถอนสิทธิ์เข้าถึงข้อมูลร้านไม่ได้ |
+| FR-01.05 | เจ้าของร้านและพนักงานสมัครหรือเข้าสู่ระบบด้วย Google ผ่าน OpenID Connect เป็นทางเลือกจากอีเมลและรหัสผ่าน ตรวจสอบตัวตน Google ที่เซิร์ฟเวอร์ เชื่อมตัวระบุ issuer/subject ที่คงที่กับ UserAccount และออกเซสชันของแอปพลิเคชันแบบเดียวกัน การเข้าสู่ระบบด้วย Google ไม่มอบสิทธิ์สมาชิกหรือเจ้าของร้านเดิมและไม่ข้ามขั้นตอนคำเชิญ ห้ามรวมบัญชีด้วยอีเมลตรงกันเพียงอย่างเดียว บัญชีเดิมต้องเชื่อมผ่านการยืนยันตัวตนอย่างชัดเจนหรือขั้นตอนกู้คืนบัญชีแยกต่างหาก การออกจากระบบสิ้นสุดเซสชัน |
+| FR-01.06 | เจ้าของร้านตั้งค่าและยกเลิกการเชื่อมต่อ LINE OA ของตนเองได้ ระยะที่ 1 รองรับ LINE OA ที่ใช้งานอยู่หนึ่งบัญชีต่อร้าน ช่องทางเดียวกันผูกกับสองร้านพร้อมกันไม่ได้ ตรวจสอบลายเซ็นเหตุการณ์ด้วยข้อมูลลับของช่องทางที่ผูกไว้ก่อนประมวลผล และใช้ข้อมูลรับรองของช่องทางนั้นตอบกลับ ปกป้องข้อมูลรับรองฝั่งเซิร์ฟเวอร์ด้วยการเข้ารหัสหรือการอ้างอิงแหล่งเก็บข้อมูลลับฝั่งเซิร์ฟเวอร์ ไม่เปิดเผยให้เบราว์เซอร์หรือ AI |
 
-### 4.2 Products and inventory (FR-02)
-| ID | Requirement |
+### 4.2 สินค้าและสินค้าคงคลัง (FR-02)
+| รหัส | ข้อกำหนด |
 | --- | --- |
-| FR-02.01 | Create, read, update, archive products and SKU/variants with price, status and stock. Search/filter/pagination. |
-| FR-02.02 | SKU unique per store; every sellable item has one canonical variant/SKU identity. Products without options have one default variant. The variant stores inventory and current price; Product is the catalog parent, not a second stock counter. |
-| FR-02.03 | Record stock receipts, adjustments, reservations, releases and sales as movements; never negative. |
-| FR-02.04 | Show available/reserved/sold metrics from one canonical SKU inventory model: unsold_qty, reserved_qty; available = unsold_qty - reserved_qty; sold is derived from completed SALE movements. Unsold means units not yet sold, not warehouse physical count. Stock receipt/adjustment cannot violate 0 <= reserved_qty <= unsold_qty. Archive referenced items without destroying order history. |
+| FR-02.01 | สร้าง อ่าน แก้ไข และเก็บถาวรสินค้าและรหัสหรือตัวเลือกสินค้า พร้อมราคา สถานะ และจำนวนคงคลัง รองรับการค้นหา กรอง และแบ่งหน้า |
+| FR-02.02 | รหัส SKU ไม่ซ้ำภายในร้าน แต่ละรายการที่ขายได้มีรหัสตัวเลือกมาตรฐานหนึ่งรายการ สินค้าที่ไม่มีตัวเลือกใช้ตัวเลือกเริ่มต้นหนึ่งรายการ เก็บยอดคงคลังและราคาปัจจุบันในตัวเลือกสินค้า ส่วน Product เป็นข้อมูลสินค้าหลักโดยไม่เก็บยอดซ้ำ |
+| FR-02.03 | บันทึกการรับเข้า ปรับยอด จอง คืนยอดจอง และขายเป็นรายการเคลื่อนไหวสินค้า ยอดคงคลังต้องไม่ติดลบ |
+| FR-02.04 | แสดงจำนวนพร้อมขาย จำนวนจอง และจำนวนขายแล้วจากแบบจำลองสินค้าคงคลังระดับ SKU ชุดเดียว ใช้ unsold_qty และ reserved_qty จำนวนพร้อมขาย = unsold_qty - reserved_qty จำนวนขายแล้วคำนวณจากรายการ SALE ที่สำเร็จ unsold_qty คือจำนวนที่ยังไม่ได้ขาย ไม่ใช่จำนวนทางกายภาพในคลัง การรับเข้าหรือปรับยอดต้องรักษา 0 <= reserved_qty <= unsold_qty เก็บถาวรสินค้าที่ถูกอ้างอิงโดยรักษาประวัติคำสั่งซื้อ |
 
-### 4.3 LINE and customers (FR-03)
-| ID | Requirement |
+### 4.3 LINE และข้อมูลลูกค้า (FR-03)
+| รหัส | ข้อกำหนด |
 | --- | --- |
-| FR-03.01 | Receive signed LINE events; validate signature before parsing; reject invalid signature; deduplicate by provider event ID and store. |
-| FR-03.02 | Resolve customer using channel identity bound to the configured store. Persist incoming/outgoing messages, timestamps, processing status and linked conversation/order. |
-| FR-03.03 | Show unified inbox with search, filter, pagination and conversation detail; store delivery status, never label an unsent response as sent. |
-| FR-03.04 | Receive text and supported payment evidence image; store privately; handle unsupported events and provider failures. Reply-only integration in Phase 1; no paid push/broadcast. A reply token is used only for its originating event and within provider constraints. If unavailable, show manual follow-up required; customer can ask for latest status later. Do not promise unsolicited notifications. |
-| FR-03.05 | Staff may maintain customer information and archive where permitted; restrict address/phone/payment evidence to authorized purposes. |
+| FR-03.01 | รับเหตุการณ์ LINE ที่มีลายเซ็น ตรวจสอบลายเซ็นก่อนแปลงข้อมูล ปฏิเสธลายเซ็นผิด และป้องกันเหตุการณ์ซ้ำตามรหัสเหตุการณ์ผู้ให้บริการและร้าน |
+| FR-03.02 | ระบุตัวลูกค้าจากตัวตนช่องทางที่ผูกกับร้าน บันทึกข้อความเข้าออก เวลา สถานะการประมวลผล และบทสนทนาหรือคำสั่งซื้อที่สัมพันธ์กัน |
+| FR-03.03 | แสดงกล่องข้อความรวมที่ค้นหา กรอง แบ่งหน้า และดูรายละเอียดบทสนทนาได้ เก็บสถานะการส่งจริง ข้อความที่ส่งไม่สำเร็จต้องไม่แสดงว่าส่งแล้ว |
+| FR-03.04 | รับข้อความและภาพหลักฐานการชำระเงินชนิดที่รองรับ จัดเก็บแบบส่วนตัว และจัดการเหตุการณ์ที่ไม่รองรับหรือผู้ให้บริการขัดข้อง ระยะที่ 1 ใช้การตอบกลับเท่านั้น โดยไม่ส่งเชิงรุกหรือส่งกระจายที่มีค่าใช้จ่าย ใช้ reply token เฉพาะเหตุการณ์ต้นทางภายใต้เงื่อนไขผู้ให้บริการ หากใช้ไม่ได้ให้ระบุว่าต้องติดตามด้วยตนเอง ลูกค้าสอบถามสถานะล่าสุดภายหลังได้ ไม่รับปากส่งแจ้งเตือนเชิงรุก |
+| FR-03.05 | พนักงานจัดการข้อมูลลูกค้าและเก็บถาวรตามสิทธิ์ จำกัดการเข้าถึงที่อยู่ โทรศัพท์ และหลักฐานการชำระเงินตามวัตถุประสงค์ที่ได้รับอนุญาต |
 
-### 4.4 AI Customer Support (FR-04)
-| ID | Requirement |
+### 4.4 ระบบบริการลูกค้าด้วย LLM และ RAG (FR-04)
+| รหัส | ข้อกำหนด |
 | --- | --- |
-| FR-04.01 | Use real AI provider to understand Thai natural language, intent, context, product/variant/quantity and follow-up questions; mock is limited to tests/simulator. |
-| FR-04.02 | Answer general product, stock, shipping, payment-policy and return-policy questions from approved store knowledge and canonical DB records; do not guess price/stock/policy. |
-| FR-04.03 | Ask for missing/conflicting details before proposing order; handle customer correction and topic changes without silently duplicating orders. |
-| FR-04.04 | Expose narrow tools: search products, get availability, search approved knowledge, get own order/payment/shipment status, propose order draft, request handoff. Server binds store/customer IDs and validates args/results; no raw SQL or arbitrary tools. |
-| FR-04.05 | Customer explicitly confirms current product/variant/quantity/price/shipping fee summary before Backend reserves stock and creates actionable order; for chat confirmation bind the trusted incoming event, pending draft version and customer. Model output alone cannot authorize reservation or payment. Manual staff order requires explicit authorized confirmation with audit actor. |
-| FR-04.06 | Unknown, disputed, risky or unsupported requests create/reuse support case with customer-reported vs verified facts and reason. Staff can resolve case; no false promises. |
-| FR-04.07 | Record AI run metadata, source/tool references, decision, error and cost/usage where available; redact secrets/PII. Restore conversation and unresolved cases from DB on reload/restart. Limit default agent loop to 4 tool rounds and 6 model calls per turn, with bounded deadline compatible with LINE reply constraints; on timeout send a safe fallback only if a valid reply token remains. Bounded calls, token and retry limits. |
-| FR-04.08 | Owner manages approved store knowledge (CRUD, archive, effective status). Basic search sufficient for MVP; no fabricated policy, no need for vector database. |
+| FR-04.01 | ใช้โมเดลภาษาขนาดใหญ่ (LLM) จริงผ่านผู้ให้บริการ AI เพื่อเข้าใจภาษาธรรมชาติภาษาไทย เจตนา บริบท สินค้า ตัวเลือก จำนวน และคำถามต่อเนื่อง ใช้ RAG และเรียกเครื่องมือตามขอบเขตสิทธิ์ตามความเหมาะสม ใช้โมเดลจำลองเฉพาะการทดสอบหรือระบบจำลอง |
+| FR-04.02 | ตอบคำถามสินค้า สินค้าคงคลัง การจัดส่ง นโยบายชำระเงินและคืนสินค้าด้วย RAG จากฐานความรู้ร้านที่ได้รับอนุมัติและเครื่องมือที่อ่านข้อมูลหลักในฐานข้อมูล ราคา จำนวนคงเหลือ สถานะชำระเงินและจัดส่งปัจจุบันต้องเรียกผ่านเครื่องมือ ไม่ใช้เวกเตอร์ความรู้แทนข้อมูลจริง ห้ามคาดเดาราคา สินค้าคงเหลือ หรือนโยบาย |
+| FR-04.03 | ถามรายละเอียดที่ขาดหรือขัดแย้งก่อนเสนอคำสั่งซื้อ รองรับการแก้ไขข้อมูลและเปลี่ยนหัวข้อโดยไม่สร้างคำสั่งซื้อซ้ำโดยพลการ |
+| FR-04.04 | มีเครื่องมือจำกัดขอบเขต ได้แก่ ค้นสินค้า ตรวจสอบจำนวนพร้อมขาย ค้นฐานความรู้ที่อนุมัติ ตรวจสอบสถานะคำสั่งซื้อ การชำระเงิน และการจัดส่งของลูกค้าเอง เสนอร่างคำสั่งซื้อ และขอส่งต่อเรื่อง เซิร์ฟเวอร์ผูกรหัสร้านและลูกค้า ตรวจสอบข้อมูลรับเข้าและผลลัพธ์ ห้ามให้ AI เรียก SQL โดยตรงหรือใช้เครื่องมืออิสระ |
+| FR-04.05 | ลูกค้ายืนยันสรุปสินค้า ตัวเลือก จำนวน ราคา และค่าจัดส่งฉบับปัจจุบันอย่างชัดเจนก่อนเซิร์ฟเวอร์จองสินค้าและสร้างคำสั่งซื้อที่ดำเนินการได้ การยืนยันผ่านแชทผูกกับเหตุการณ์ที่เชื่อถือได้ รุ่นร่างที่รอยืนยัน และตัวตนลูกค้า ผลลัพธ์โมเดลเพียงอย่างเดียวไม่อนุญาตให้จองสินค้าหรือยืนยันการชำระเงิน คำสั่งซื้อที่พนักงานสร้างต้องได้รับการยืนยันอย่างชัดเจนจากผู้มีสิทธิ์พร้อมบันทึกผู้ดำเนินการ |
+| FR-04.06 | เรื่องที่ไม่ทราบ มีข้อโต้แย้ง มีความเสี่ยง หรือไม่รองรับ ต้องสร้างหรือใช้เรื่องส่งต่อเดิม แยกข้อมูลที่ลูกค้าแจ้งจากข้อเท็จจริงที่ตรวจสอบแล้วและระบุเหตุผล พนักงานปิดเรื่องได้ ห้ามให้คำรับปากที่ไม่เป็นจริง |
+| FR-04.07 | บันทึกข้อมูลประกอบการทำงาน AI แหล่งอ้างอิงและเครื่องมือ ผลการตัดสินใจ ข้อผิดพลาด และค่าใช้จ่ายหรือปริมาณการใช้งานเท่าที่มี ปกปิดข้อมูลลับและข้อมูลที่ระบุตัวบุคคล คืนค่าบทสนทนาและเรื่องที่ยังไม่ปิดจากฐานข้อมูลเมื่อโหลดหน้าหรือเริ่มระบบใหม่ จำกัดวงรอบเรียกเครื่องมือเริ่มต้นไม่เกิน 4 รอบและเรียกโมเดลไม่เกิน 6 ครั้งต่อข้อความ ภายใต้กรอบเวลาที่สอดคล้องกับข้อจำกัดการตอบ LINE เมื่อหมดเวลาให้ตอบข้อความสำรองที่ปลอดภัยเฉพาะเมื่อ reply token ยังใช้ได้ จำกัดจำนวนการเรียก โทเคน และการลองใหม่ |
+| FR-04.08 | เจ้าของร้านสร้าง อ่าน แก้ไข เก็บถาวร อนุมัติ และจัดการสถานะการมีผลของฐานความรู้รูปแบบข้อความ เก็บรุ่นของข้อมูลและสถานะการสร้างดัชนี ค้นคืนได้เฉพาะรุ่นปัจจุบันที่อนุมัติ มีผลใช้งาน และสร้างดัชนีสำเร็จ การแก้ไขหรือเก็บถาวรทำให้ชิ้นข้อความรุ่นเดิมใช้ไม่ได้ แสดงสถานะสร้างดัชนีล้มเหลวและให้ลองใหม่ได้ |
+| FR-04.09 | การเตรียมข้อมูล RAG: แบ่งข้อความความรู้ที่อนุมัติเป็นชิ้นขนาดจำกัด (Chunking) สร้างเวกเตอร์ข้อความ (Embedding) ด้วยโมเดลที่กำหนด และเก็บเวกเตอร์ใน PostgreSQL ผ่าน pgvector พร้อม merchant_id รหัสและรุ่นรายการความรู้ รหัสชิ้นข้อความ และข้อมูลโมเดล สร้างดัชนีใหม่เมื่อข้อมูลหรือโมเดลเปลี่ยน ไม่ผสมเวกเตอร์จากโมเดลที่ใช้ร่วมกันไม่ได้ ใช้ฐานข้อมูลเดิมแทนบริการเวกเตอร์แยกต่างหาก |
+| FR-04.10 | การค้นคืน RAG: สร้างเวกเตอร์คำถามด้วยโมเดลที่ใช้ร่วมกันได้ กรองตามร้านที่ตรวจสอบแล้วและความรู้รุ่นปัจจุบันที่อนุมัติ มีผล และสร้างดัชนีสำเร็จก่อนจัดอันดับ ค้นชิ้นข้อความที่คล้ายกันเชิงความหมายจำนวนจำกัด (Top-k) ใช้เกณฑ์ความเกี่ยวข้องที่ผ่านการตรวจสอบด้วยชุดทดสอบ ส่งข้อความที่ค้นได้และรหัสแหล่งข้อมูลให้ LLM ในฐานะข้อมูลอ้างอิงที่ไม่ใช่คำสั่ง หากไม่มีข้อมูลเกี่ยวข้องหรือค้นคืนล้มเหลว ให้ถามเพิ่ม ใช้เครื่องมือข้อมูลปัจจุบันที่มีสิทธิ์ตามความเหมาะสม หรือส่งต่อ ห้ามสร้างนโยบายขึ้นเอง |
+| FR-04.11 | บันทึกรหัสและรุ่นแหล่งความรู้หรือชิ้นข้อความที่ค้นได้ ผลการค้นคืน และเครื่องมือที่ใช้ในประวัติการทำงาน AI ของร้านที่ได้รับอนุญาต แสดงแหล่งอ้างอิงให้พนักงานตรวจสอบ LLM สร้างคำตอบจากหลักฐานภายในขอบเขตบริบทที่จำกัด โดยไม่เปลี่ยนสถานะธุรกิจเอง พนักงานที่มีสิทธิ์ตรวจสถานะสร้างดัชนีและทดลองค้นคืนความรู้ของร้านตนเองได้ |
 
-### 4.5 Order lifecycle (FR-05)
-| ID | Requirement |
+### 4.5 วงจรคำสั่งซื้อ (FR-05)
+| รหัส | ข้อกำหนด |
 | --- | --- |
-| FR-05.01 | Create draft order from AI proposal or authorized staff; include order items, quantity, SKU and price snapshot. Read/list/filter/paginate order. |
-| FR-05.02 | Confirm order after checking actual product/price/stock; reserve all required units in a transaction or none. |
-| FR-05.03 | Edit draft before confirmation; after reservation use explicit validated changes/cancel with stock reconciliation. No direct status editing. |
-| FR-05.04 | Release outstanding reservation on eligible cancel or expiry exactly once. Default hold 30 minutes, configurable by Owner within 5–120 minutes. Use DB time and bounded reconciliation of expired reservations before availability/reservation/payment operations and on authorized admin refresh. No background scheduler guarantee; expired holds must not block a new stock check after reconciliation. Reject late payment confirmation and escalate; no automatic refund. |
-| FR-05.05 | Keep order timeline; preserve historical unit prices and order items even after catalog changes. |
-| FR-05.06 | Only eligible paid orders with validated shipping address can become READY_TO_SHIP. |
-| FR-05.07 | Staff records carrier/tracking, marks shipped, then completed after authorized confirmation. Cancel/issue handling follows state rules. No invented carrier updates. |
+| FR-05.01 | สร้างร่างคำสั่งซื้อจากข้อเสนอ AI หรือพนักงานที่มีสิทธิ์ ประกอบด้วยรายการสินค้า จำนวน SKU และราคาที่บันทึก ณ เวลาสั่งซื้อ อ่าน แสดงรายการ กรอง และแบ่งหน้าได้ |
+| FR-05.02 | ยืนยันคำสั่งซื้อหลังตรวจสอบสินค้า ราคา และจำนวนคงเหลือจริง จองทุกรายการในธุรกรรมเดียว หากจองไม่ครบต้องไม่จองรายการใด |
+| FR-05.03 | แก้ไขร่างก่อนยืนยัน หลังจองแล้วให้เปลี่ยนแปลงหรือยกเลิกผ่านขั้นตอนตรวจสอบความถูกต้องและปรับยอดสินค้า ห้ามแก้สถานะโดยตรง |
+| FR-05.04 | คืนยอดจองที่ค้างเมื่อเข้าเงื่อนไขยกเลิกหรือหมดอายุเพียงครั้งเดียว เวลาจองเริ่มต้น 30 นาที เจ้าของร้านปรับได้ 5–120 นาที ใช้เวลาฐานข้อมูลและตรวจสอบรายการหมดอายุในจำนวนจำกัดก่อนตรวจสอบจำนวนพร้อมขาย จอง หรือยืนยันการชำระเงิน รวมทั้งเมื่อผู้มีสิทธิ์สั่งโหลดข้อมูลใหม่ ใช้การตรวจสอบตามการเรียกใช้งานโดยยังไม่รับประกันงานเบื้องหลังตามเวลา ยอดจองหมดอายุต้องไม่ขัดขวางการตรวจสอบจำนวนพร้อมขายหลังปรับยอดแล้ว ปฏิเสธการยืนยันชำระเงินล่าช้าและส่งตรวจสอบ โดยไม่มีการคืนเงินอัตโนมัติ |
+| FR-05.05 | เก็บลำดับเหตุการณ์คำสั่งซื้อและรักษาราคาต่อหน่วยกับรายการสินค้าในอดีตแม้ข้อมูลสินค้าปัจจุบันเปลี่ยน |
+| FR-05.06 | คำสั่งซื้อที่ชำระเงินแล้วและมีที่อยู่จัดส่งที่ตรวจสอบความถูกต้องเท่านั้นจึงเปลี่ยนเป็น READY_TO_SHIP ได้ |
+| FR-05.07 | พนักงานบันทึกบริษัทขนส่งและเลขติดตาม เปลี่ยนสถานะเป็นจัดส่งแล้ว และปิดคำสั่งซื้อเมื่อผู้มีสิทธิ์ยืนยัน การยกเลิกและจัดการปัญหาตามกฎสถานะ ใช้ข้อมูลการจัดส่งที่บันทึกจริง |
 
-### 4.6 Payment and evidence (FR-06)
-| ID | Requirement |
+### 4.6 การชำระเงินและหลักฐาน (FR-06)
+| รหัส | ข้อกำหนด |
 | --- | --- |
-| FR-06.01 | Show amount due and approved merchant payment instructions. Receive evidence through LINE or protected admin upload; status PENDING_VERIFICATION. Collect delivery name/phone/address at confirmation or later; ask only for missing fields. Shipping fee is a store-configured nonnegative fixed THB amount (default zero), included in the confirmed summary; no promotions/tax engine in MVP. |
-| FR-06.02 | Store evidence privately; authorized Owner manually checks actual transfer (external bank statement/check outside system) and records verified amount, unique reference and decision. AI/OCR/image alone cannot confirm payment. |
-| FR-06.03 | Compare verified amount to canonical amount due; exact full transfer only in Phase 1. Invalid, mismatched, partial or duplicate references become issue/review, not paid. No automatic refund. |
-| FR-06.04 | Confirm payment and finalize reservation/stock effect in a transaction, idempotent; reduce unsold_qty and reserved_qty by the reserved item quantities once, record SALE movements and reviewer/time/reason. Never treat unverified evidence as revenue. |
-| FR-06.05 | For expired/cancelled orders or conflicting reference, block automatic confirmation and escalate. Handle evidence retrieval errors without losing order. |
+| FR-06.01 | แสดงยอดที่ต้องชำระและวิธีชำระเงินที่ร้านอนุมัติ รับหลักฐานผ่าน LINE หรืออัปโหลดในหน้าบริหารที่ต้องใช้สิทธิ์ สถานะ PENDING_VERIFICATION เก็บชื่อผู้รับ โทรศัพท์ และที่อยู่ตอนยืนยันหรือภายหลังโดยถามเฉพาะข้อมูลที่ขาด ค่าจัดส่งเป็นจำนวนเงินบาทคงที่ไม่ติดลบที่ร้านตั้งค่าได้ เริ่มต้น 0 บาท และรวมในสรุปที่ยืนยัน รุ่นแรกไม่รวมระบบโปรโมชั่นและคำนวณภาษี |
+| FR-06.02 | จัดเก็บหลักฐานแบบส่วนตัว เจ้าของร้านที่มีสิทธิ์ตรวจสอบการโอนเงินจริงด้วยรายการเดินบัญชีหรือวิธีตรวจสอบภายนอกระบบ บันทึกยอดที่ยืนยัน รหัสอ้างอิงที่ไม่ซ้ำ และผลตัดสิน AI การอ่านข้อความจากภาพ หรือภาพหลักฐานเพียงอย่างเดียวไม่สามารถยืนยันการชำระเงิน |
+| FR-06.03 | เปรียบเทียบยอดที่ตรวจสอบกับยอดที่ต้องชำระจากข้อมูลหลัก ระยะที่ 1 รองรับการโอนเต็มจำนวนตรงยอด กรณีไม่ถูกต้อง ยอดไม่ตรง ชำระบางส่วน หรือรหัสอ้างอิงซ้ำ ส่งตรวจสอบปัญหาแทนสถานะชำระแล้ว โดยไม่มีการคืนเงินอัตโนมัติ |
+| FR-06.04 | ยืนยันชำระเงินและปรับยอดจองเป็นการขายในธุรกรรมเดียว ทำซ้ำแล้วไม่เกิดผลซ้ำ ลด unsold_qty และ reserved_qty ตามจำนวนที่จองเพียงครั้งเดียว บันทึกรายการ SALE ผู้ตรวจสอบ เวลา และเหตุผล นับรายได้จากการชำระเงินที่ตรวจสอบแล้วเท่านั้น |
+| FR-06.05 | คำสั่งซื้อหมดอายุ ถูกยกเลิก หรือมีรหัสอ้างอิงขัดแย้ง ต้องระงับการยืนยันอัตโนมัติและส่งตรวจสอบ จัดการข้อผิดพลาดในการเรียกหลักฐานโดยไม่ทำให้คำสั่งซื้อสูญหาย |
 
-### 4.7 Support cases (FR-07)
-| ID | Requirement |
+### 4.7 การส่งต่อเรื่องบริการลูกค้า (FR-07)
+| รหัส | ข้อกำหนด |
 | --- | --- |
-| FR-07.01 | AI or staff creates case with store/customer/conversation/order context, category, reason, evidence summary and status. |
-| FR-07.02 | Assign to authorized staff, list/filter/paginate, update notes, resolve/reopen; avoid duplicate active cases for same issue/event. |
-| FR-07.03 | Human replies use only valid LINE reply mechanisms for the currently permitted event, or documented manual OA handling. If channel cannot deliver, mark unsent/manual follow-up required. |
-| FR-07.04 | Preserve support history and distinguish AI output from human actions. |
+| FR-07.01 | AI หรือพนักงานสร้างเรื่องพร้อมบริบทร้าน ลูกค้า บทสนทนา คำสั่งซื้อ ประเภท เหตุผล สรุปหลักฐาน และสถานะ |
+| FR-07.02 | มอบหมายให้พนักงานที่ได้รับอนุญาต แสดงรายการ กรอง แบ่งหน้า เพิ่มบันทึก ปิดหรือเปิดเรื่องใหม่ ป้องกันเรื่องที่ยังเปิดอยู่ซ้ำสำหรับปัญหาหรือเหตุการณ์เดียวกัน |
+| FR-07.03 | พนักงานตอบผ่านกลไก LINE ที่ยังใช้ได้สำหรับเหตุการณ์ที่ได้รับอนุญาต หรือดำเนินการผ่าน LINE OA ด้วยตนเองตามขั้นตอนที่บันทึก หากส่งไม่ได้ระบุว่ายังไม่ได้ส่งหรือต้องติดตามด้วยตนเอง |
+| FR-07.04 | เก็บประวัติช่วยเหลือลูกค้าและแยกผลลัพธ์ AI จากการดำเนินการโดยมนุษย์ |
 
-### 4.8 Dashboard (FR-08)
-| ID | Requirement |
+### 4.8 หน้าสรุปข้อมูล (FR-08)
+| รหัส | ข้อกำหนด |
 | --- | --- |
-| FR-08.01 | Display real DB aggregates scoped to store/date: verified sales, unpaid amount, order status counts, reserved stock, open cases. |
-| FR-08.02 | Link metrics to filtered detail and show empty/loading/error states; no fictional metrics in normal runtime. |
-| FR-08.03 | Display audit events and operational issues according to permission; no credentials/PII in analytics. |
+| FR-08.01 | แสดงผลสรุปจากฐานข้อมูลจริงตามร้านและช่วงวันที่ ได้แก่ ยอดขายที่ยืนยันแล้ว ยอดค้างชำระ จำนวนคำสั่งซื้อแต่ละสถานะ จำนวนสินค้าจอง และเรื่องที่ยังไม่ปิด |
+| FR-08.02 | เชื่อมตัวชี้วัดไปยังรายละเอียดที่กรองไว้ แสดงสถานะไม่มีข้อมูล กำลังโหลด และข้อผิดพลาด ใช้ข้อมูลจริงในการทำงานปกติ |
+| FR-08.03 | แสดงประวัติตรวจสอบและปัญหาการดำเนินงานตามสิทธิ์ โดยไม่แสดงข้อมูลรับรองหรือข้อมูลที่ระบุตัวบุคคลในการวิเคราะห์ |
 
-## 5. Business rules (BR)
-| ID | Rule |
+## 5. กฎทางธุรกิจ
+| รหัส | กฎ |
 | --- | --- |
-| BR-01 | Each Owner account owns exactly one store after onboarding; each onboarded account belongs to exactly one store. Enforce unique Owner-to-store and user-to-membership relationships at database level and create the store and membership atomically. Staff cannot create or join another store while associated with their existing store. All business records belong to exactly one store; relationships, business identifiers, queries and aggregates must preserve store scope through tenant-aware foreign keys or equivalent database constraints. No cross-store merging or implicit access by matching customer identities. |
-| BR-02 | Order total = sum of item quantities × stored unit prices plus only explicitly configured charges; money uses exact decimal/integer minor units, not float. |
-| BR-03 | Quantities positive integers; no stock below zero; reserve concurrently using DB transaction/conditional update or locking. |
-| BR-04 | Draft does not reserve. Confirmation reserves all items atomically; retries do not reserve twice. |
-| BR-05 | Eligible cancel/expiry releases reserved stock once. Payment finalizes reservation once. Historical movement retained. |
-| BR-06 | Payment requires authorized human decision with verified external reference/amount. Duplicate reference or amount mismatch cannot mark paid. |
-| BR-07 | No READY_TO_SHIP without valid paid state and address; no SHIPPED without carrier/tracking; no arbitrary status jump. |
-| BR-08 | AI uses approved evidence; ambiguity becomes clarification or handoff. No fabricated product, price, policy, payment or shipping claims. |
-| BR-09 | Customer confirmation must bind the current summary/version; changing price/stock/quantity invalidates stale confirmation. |
-| BR-10 | Customer identity and tool scope are server-owned; arbitrary order ID supplied by customer/AI cannot grant access. |
-| BR-11 | A repeated webhook/confirmation/payment request cannot duplicate order, stock effect or case. |
-| BR-12 | AI cannot confirm payment, issue refunds, change permissions or adjust stock directly. |
-| BR-13 | Preserve sales/stock/payment history when archiving product/customer/order. Restrict hard deletion to safe unreferenced drafts or authorized retention policy. |
-| BR-14 | Support escalation and payment exception cannot bypass business rules. |
-| BR-15 | AI-generated output is untrusted data; validate before any action; backend remains sole authority. |
+| BR-01 | เจ้าของร้านหนึ่งบัญชีเป็นเจ้าของหนึ่งร้านหลังตั้งค่าเริ่มต้น บัญชีที่ตั้งค่าแล้วสังกัดร้านเดียว บังคับความสัมพันธ์เจ้าของต่อร้านและผู้ใช้ต่อสมาชิกให้ไม่ซ้ำในฐานข้อมูล สร้างร้านและสมาชิกในธุรกรรมเดียว พนักงานสร้างหรือเข้าร่วมร้านอื่นไม่ได้ขณะสังกัดร้านเดิม ข้อมูลธุรกิจแต่ละรายการเป็นของร้านเดียว ความสัมพันธ์ รหัสทางธุรกิจ การค้นข้อมูล และผลรวมต้องรักษาขอบเขตร้านด้วยกุญแจนอกที่ตรวจสอบร้านร่วมด้วยหรือข้อบังคับฐานข้อมูลเทียบเท่า ห้ามรวมข้อมูลข้ามร้านหรือมอบสิทธิ์โดยอาศัยตัวตนลูกค้าตรงกัน |
+| BR-02 | ยอดรวมคำสั่งซื้อ = ผลรวมจำนวนสินค้าคูณราคาต่อหน่วยที่บันทึกไว้ บวกเฉพาะค่าบริการที่ตั้งค่าอย่างชัดเจน ใช้เลขทศนิยมแม่นยำหรือจำนวนเต็มในหน่วยเงินย่อยแทนเลขทศนิยมลอยตัว |
+| BR-03 | จำนวนสินค้าเป็นจำนวนเต็มบวก สินค้าคงคลังไม่ติดลบ จัดการการจองพร้อมกันด้วยธุรกรรม การปรับข้อมูลแบบมีเงื่อนไข หรือการล็อกข้อมูล |
+| BR-04 | ร่างคำสั่งซื้อยังไม่จองสินค้า ยืนยันแล้วจองทุกรายการในธุรกรรมเดียว การลองซ้ำต้องไม่จองซ้ำ |
+| BR-05 | การยกเลิกหรือหมดอายุที่เข้าเงื่อนไขคืนยอดจองครั้งเดียว การชำระเงินเปลี่ยนยอดจองเป็นยอดขายครั้งเดียว เก็บประวัติเคลื่อนไหวสินค้า |
+| BR-06 | การชำระเงินต้องได้รับการตัดสินใจจากมนุษย์ที่มีสิทธิ์ พร้อมยอดและรหัสอ้างอิงภายนอกที่ตรวจสอบแล้ว รหัสอ้างอิงซ้ำหรือยอดไม่ตรงไม่สามารถเปลี่ยนเป็นชำระแล้ว |
+| BR-07 | READY_TO_SHIP ต้องมีสถานะชำระเงินถูกต้องและที่อยู่ SHIPPED ต้องมีบริษัทขนส่งและเลขติดตาม ห้ามข้ามสถานะโดยพลการ |
+| BR-08 | AI ใช้หลักฐานที่อนุมัติแล้ว ข้อมูลกำกวมให้ถามเพิ่มหรือส่งต่อ ใช้ข้อมูลสินค้า ราคา นโยบาย การชำระเงิน และจัดส่งที่ตรวจสอบได้ |
+| BR-09 | การยืนยันลูกค้าผูกกับสรุปและรุ่นปัจจุบัน เมื่อราคา จำนวนคงเหลือ หรือจำนวนสั่งซื้อเปลี่ยน การยืนยันเดิมใช้ไม่ได้ |
+| BR-10 | เซิร์ฟเวอร์กำหนดตัวตนลูกค้าและขอบเขตเครื่องมือ รหัสคำสั่งซื้อที่ลูกค้าหรือ AI ระบุเองไม่มอบสิทธิ์เข้าถึง |
+| BR-11 | การส่งเหตุการณ์เว็บฮุก การยืนยัน หรือคำขอชำระเงินซ้ำไม่สร้างคำสั่งซื้อ ผลต่อสินค้าคงคลัง หรือเรื่องส่งต่อซ้ำ |
+| BR-12 | AI ไม่สามารถยืนยันการชำระเงิน คืนเงิน เปลี่ยนสิทธิ์ หรือปรับยอดสินค้าคงคลังโดยตรง |
+| BR-13 | รักษาประวัติการขาย สินค้าคงคลัง และการชำระเงินเมื่อเก็บถาวรสินค้า ลูกค้า หรือคำสั่งซื้อ จำกัดการลบถาวรเฉพาะร่างที่ไม่มีข้อมูลอ้างอิงและลบได้อย่างปลอดภัย หรือกรณีที่นโยบายเก็บรักษาข้อมูลอนุญาต |
+| BR-14 | การส่งต่อเรื่องและข้อยกเว้นการชำระเงินต้องไม่ข้ามกฎทางธุรกิจ |
+| BR-15 | ผลลัพธ์ AI เป็นข้อมูลที่ต้องตรวจสอบก่อนดำเนินการ ระบบฝั่งเซิร์ฟเวอร์เป็นผู้ควบคุมการดำเนินงาน |
+| BR-16 | RAG ค้นคืนเฉพาะความรู้ของร้านปัจจุบัน รุ่นปัจจุบันที่ได้รับอนุมัติ มีผลใช้งาน และสร้างดัชนีสำเร็จ ห้ามคืนข้อมูลรุ่นเก่า ที่เก็บถาวร ที่สร้างดัชนีล้มเหลว หรือของร้านอื่น |
+| BR-17 | เครื่องมือที่อ่านข้อมูลหลักในฐานข้อมูลมีความสำคัญเหนือข้อความฐานความรู้สำหรับราคา สินค้าคงคลัง การชำระเงิน และสถานะจัดส่งปัจจุบัน RAG ไม่มีอำนาจอนุมัติการชำระเงิน เปลี่ยนยอดสินค้า หรือให้สิทธิ์เข้าถึงข้อมูลลูกค้า |
+| BR-18 | คำตอบเรื่องนโยบายร้านต้องมีหลักฐานที่ค้นคืนและเกี่ยวข้อง เมื่อข้อมูลขาดหรือขัดแย้งให้ถามเพิ่มหรือส่งต่อ ข้อความที่ค้นคืนไม่สามารถแทนที่คำสั่งระบบ สิทธิ์ หรือกฎทางธุรกิจ |
 
-## 6. Proposed order state flow
+## 6. ลำดับสถานะคำสั่งซื้อที่ออกแบบไว้
 ```mermaid
 stateDiagram-v2
+    state "ร่างคำสั่งซื้อ" as DRAFT
+    state "รอข้อมูลตัวเลือกสินค้า" as WAITING_VARIANT
+    state "จองสินค้าแล้ว รอชำระเงิน" as RESERVED_WAITING_PAYMENT
+    state "ชำระแล้ว รอที่อยู่" as PAID_WAITING_ADDRESS
+    state "พร้อมจัดส่ง" as READY_TO_SHIP
+    state "จัดส่งแล้ว" as SHIPPED
+    state "เสร็จสิ้น" as COMPLETED
+    state "หมดอายุ" as EXPIRED
+    state "ยกเลิก" as CANCELLED
     [*] --> DRAFT
     DRAFT --> WAITING_VARIANT
-    WAITING_VARIANT --> DRAFT: details confirmed
-    DRAFT --> RESERVED_WAITING_PAYMENT: explicit confirmation + atomic reserve
-    RESERVED_WAITING_PAYMENT --> PAID_WAITING_ADDRESS: verified payment
-    RESERVED_WAITING_PAYMENT --> EXPIRED: release
-    RESERVED_WAITING_PAYMENT --> CANCELLED: release
+    WAITING_VARIANT --> DRAFT: ยืนยันรายละเอียด
+    DRAFT --> RESERVED_WAITING_PAYMENT: ยืนยันชัดเจนและจองในธุรกรรมเดียว
+    RESERVED_WAITING_PAYMENT --> PAID_WAITING_ADDRESS: ตรวจสอบการชำระเงินแล้ว
+    RESERVED_WAITING_PAYMENT --> EXPIRED: คืนยอดจอง
+    RESERVED_WAITING_PAYMENT --> CANCELLED: คืนยอดจอง
     DRAFT --> CANCELLED
     WAITING_VARIANT --> CANCELLED
-    PAID_WAITING_ADDRESS --> READY_TO_SHIP: valid address
-    READY_TO_SHIP --> SHIPPED: tracking recorded
-    SHIPPED --> COMPLETED: authorized completion
+    PAID_WAITING_ADDRESS --> READY_TO_SHIP: ที่อยู่ถูกต้อง
+    READY_TO_SHIP --> SHIPPED: บันทึกเลขติดตาม
+    SHIPPED --> COMPLETED: ผู้มีสิทธิ์ยืนยัน
 ```
-ISSUE is a review flag derived from unresolved SupportCase/payment exception records, not a lifecycle state that overwrites payment/stock state. Address may be collected before payment; READY_TO_SHIP only after both conditions. Paid cancellations/refunds go to manual case outside automated refund scope. When a validated address already exists, verified payment may transition directly to READY_TO_SHIP atomically; otherwise PAID_WAITING_ADDRESS. Never reserve or release twice. The detailed transition table is defined in the technical design.
+ISSUE เป็นเครื่องหมายให้ตรวจสอบจากเรื่องส่งต่อหรือข้อยกเว้นชำระเงินที่ยังไม่ปิด ไม่ใช่สถานะแทนสถานะชำระเงินหรือสินค้าคงคลัง เก็บที่อยู่ก่อนชำระเงินได้ READY_TO_SHIP ต้องครบทั้งสองเงื่อนไข ยกเลิกหลังชำระเงินหรือคืนเงินให้ส่งต่อมนุษย์นอกขอบเขตคืนเงินอัตโนมัติ เมื่อมีที่อยู่ที่ตรวจสอบแล้วสามารถเปลี่ยนจากสถานะรอชำระเงินเป็น READY_TO_SHIP โดยตรงในธุรกรรมยืนยันการชำระเงิน มิฉะนั้นเป็น PAID_WAITING_ADDRESS การจองและคืนยอดจองต้องไม่เกิดซ้ำ ตารางการเปลี่ยนสถานะโดยละเอียดกำหนดในเอกสารออกแบบทางเทคนิค
 
-## 7. Logical data requirements (not final ERD)
-Logical data model; keys, constraints and indexes are specified in the ERD and database design.
-- UserAccount, ProviderIdentity (unique issuer + subject, linked to UserAccount), Merchant, MerchantMember (unique user_id; one store per account), MerchantSettings, SalesChannel (one active LINE OA per merchant; channel identity unique across active bindings)
-- Customer, Conversation, Message
-- Product, ProductVariant, StockMovement
-- Order, OrderItem, Payment, EvidenceFile, ShippingRecord, OrderEvent
-- KnowledgeItem, SupportCase, SupportCaseEvent, AiRun, AuditLog
-- MerchantNotification if required by approved scope; otherwise derive issues from real records.
-Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:N scoped domain records; Customer 1:N orders/conversations; Order 1:N items/payment attempts/events; support case links only same-store resources. Preserve FK, uniqueness, status checks, tenant-aware constraints and useful indexes. The ERD specifies the final entity structure.
+## 7. ข้อกำหนดข้อมูลเชิงตรรกะ (ERD เบื้องต้น)
+กำหนดกุญแจ ข้อบังคับ และดัชนีในเอกสารแผนภาพความสัมพันธ์และการออกแบบฐานข้อมูล
 
-## 8. Technology and interfaces
-- Next.js + TypeScript + Tailwind, NestJS REST + Swagger/OpenAPI, PostgreSQL + Prisma migrations/seed, Auth.js for Google OIDC and application session, NestJS verifies identity/token and enforces authorization; JWT as appropriate. Modular monolith; BFF for authenticated dashboard; LINE webhook directly to NestJS authorized integration endpoint. AI provider adapter and storage/channel adapters with clear boundaries. No business-state authority in frontend/localStorage.
-- API groups (proposed): auth, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard, webhooks/line. Detailed contracts are specified in the API design.
-- External integration matrix:
-| Provider | Type | Purpose | Status |
+- บัญชีผู้ใช้ (UserAccount), ตัวตนจากผู้ให้บริการ (ProviderIdentity: issuer + subject ไม่ซ้ำ เชื่อมกับ UserAccount), ร้านค้า (Merchant), สมาชิก (MerchantMember: user_id ไม่ซ้ำ หนึ่งร้านต่อบัญชี), การตั้งค่าร้าน (MerchantSettings), ช่องทางขาย (SalesChannel: LINE OA ที่ใช้งานอยู่หนึ่งบัญชีต่อร้าน และตัวตนช่องทางไม่ซ้ำระหว่างการเชื่อมต่อที่ใช้งาน)
+- ลูกค้า (Customer), บทสนทนา (Conversation), ข้อความ (Message)
+- สินค้า (Product), ตัวเลือกสินค้า (ProductVariant), การเคลื่อนไหวสินค้า (StockMovement)
+- คำสั่งซื้อ (Order), รายการสินค้าในคำสั่งซื้อ (OrderItem), การชำระเงิน (Payment), ไฟล์หลักฐาน (EvidenceFile), การจัดส่ง (ShippingRecord), เหตุการณ์คำสั่งซื้อ (OrderEvent)
+- รายการความรู้ (KnowledgeItem: รุ่น การอนุมัติ สถานะมีผลและสร้างดัชนี), ชิ้นความรู้ (KnowledgeChunk: merchant_id รหัสและรุ่นความรู้ ข้อความ เวกเตอร์ และข้อมูลโมเดล Embedding), เรื่องส่งต่อ (SupportCase), เหตุการณ์เรื่องส่งต่อ (SupportCaseEvent), ประวัติการทำงานของ AI (AiRun: แหล่งความรู้ที่ค้นคืนและเครื่องมือที่ใช้), ประวัติตรวจสอบ (AuditLog)
+- การแจ้งเตือนร้าน (MerchantNotification) หากอยู่ในขอบเขตที่อนุมัติ มิฉะนั้นคำนวณปัญหาจากข้อมูลจริง
+
+คำสั่งซื้อสัมพันธ์กับสินค้าแบบหลายต่อหลาย (M:N) ผ่าน OrderItem สินค้าสัมพันธ์กับตัวเลือกแบบหนึ่งต่อหลาย (1:N) ร้านสัมพันธ์กับข้อมูลธุรกิจแบบหนึ่งต่อหลาย ลูกค้าสัมพันธ์กับคำสั่งซื้อและบทสนทนาแบบหนึ่งต่อหลาย คำสั่งซื้อสัมพันธ์กับรายการสินค้า การพยายามชำระเงิน และเหตุการณ์แบบหนึ่งต่อหลาย เรื่องส่งต่อเชื่อมได้เฉพาะทรัพยากรร้านเดียวกัน รักษากุญแจนอก ความไม่ซ้ำ การตรวจสถานะ ข้อบังคับที่คำนึงถึงร้าน และดัชนีที่จำเป็น ERD กำหนดโครงสร้างเอนทิตีฉบับสมบูรณ์
+
+## 8. เทคโนโลยีและส่วนเชื่อมต่อ
+- Next.js, TypeScript และ Tailwind สำหรับส่วนติดต่อผู้ใช้ NestJS REST และ Swagger/OpenAPI สำหรับ API PostgreSQL และ Prisma สำหรับฐานข้อมูล การปรับโครงสร้างและข้อมูลเริ่มต้น พร้อม pgvector สำหรับเวกเตอร์ RAG และคำสั่งค้นเวกเตอร์แบบส่งพารามิเตอร์อย่างปลอดภัย Auth.js สำหรับ Google OIDC และเซสชันแอปพลิเคชัน NestJS ตรวจสอบตัวตนหรือโทเคนและบังคับสิทธิ์ ใช้ JWT ตามความเหมาะสม สถาปัตยกรรมแอปพลิเคชันเดียวแบบแบ่งโมดูลและ BFF สำหรับหน้าบริหารที่ยืนยันตัวตน ส่งเว็บฮุก LINE ไปยังจุดเชื่อมต่อ NestJS ที่ได้รับอนุญาตโดยตรง แยกตัวเชื่อมต่อ AI ที่เก็บไฟล์ และช่องทางสื่อสาร ส่วนติดต่อผู้ใช้และ localStorage ไม่มีอำนาจกำหนดสถานะธุรกิจ
+- กลุ่ม API ที่ออกแบบไว้: auth, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard และ webhooks/line สัญญารับส่งข้อมูลโดยละเอียดกำหนดในเอกสารออกแบบ API
+
+| ผู้ให้บริการ | ประเภท | วัตถุประสงค์ | สถานะ |
 | --- | --- | --- | --- |
-| LINE Messaging API | communication | webhook/reply/customer channel | planned; integration verification pending |
-| OpenAI API | AI | natural language and tool calling | planned; integration verification pending |
-| Google Identity | authentication (OIDC) | alternative Owner/Staff sign-in | configuration/live verification pending |
-| Cloudflare R2 | object storage | private payment evidence | proposed; verify budget/config |
-External integrations require authorized credentials and explicit spending limits. No automatic billing activation.
+| LINE Messaging API | การสื่อสาร | รับเว็บฮุก ตอบข้อความ และเป็นช่องทางลูกค้า | อยู่ในแผน รอตรวจสอบการเชื่อมต่อ |
+| OpenAI API | ปัญญาประดิษฐ์ | LLM การสร้างเวกเตอร์ข้อความสำหรับ RAG และเรียกใช้เครื่องมือ | อยู่ในแผน รอตรวจสอบการเชื่อมต่อ |
+| Google Identity | การยืนยันตัวตน (OIDC) | ทางเลือกเข้าสู่ระบบของเจ้าของร้านและพนักงาน | รอตั้งค่าและทดสอบจริง |
+| Cloudflare R2 | จัดเก็บไฟล์ | เก็บหลักฐานชำระเงินแบบส่วนตัว | อยู่ในแผน รอตรวจงบประมาณและการตั้งค่า |
 
-## 9. Non-functional requirements (NFR) and security (SEC)
-| ID | Requirement |
+การเชื่อมต่อภายนอกต้องใช้ข้อมูลรับรองที่ได้รับอนุญาตและวงเงินชัดเจน โดยไม่เปิดเรียกเก็บเงินอัตโนมัติ
+
+## 9. ข้อกำหนดด้านคุณภาพและความปลอดภัย
+| รหัส | ข้อกำหนดด้านคุณภาพ |
 | --- | --- |
-| NFR-01 | Thai-first, responsive desktop/mobile; accessible forms and clear loading/empty/error states. |
-| NFR-02 | Persistent DB; restart does not lose committed business data; migrations and repeatable synthetic seed. |
-| NFR-03 | Bounded pagination/payloads/timeouts/retries; avoid long-running unbounded model loops. |
-| NFR-04 | Maintainable readable TypeScript, Ponytail/KISS, module boundaries, minimal dependencies, formatter/lint/typecheck/build. |
-| NFR-05 | Document API contracts, setup/env, deployment, data flow, tests, limitations. |
-| SEC-01 | Secure password hashing, signed expiring session/JWT, protected routes, deny by default, rate limit auth and AI; no shared demo password as actual auth. For Google OIDC use a maintained library, validated state/nonce and PKCE as applicable, strict callback URLs, server-side ID-token signature/issuer/audience/expiry checks, verified email when relied upon, stable issuer/subject identity, minimal scopes, and no automatic account linking by email. Never expose OAuth secrets or tokens to AI, browser logs or public session payloads. |
-| SEC-02 | Derive merchant_id from the authenticated active membership or verified LINE channel binding. Enforce store/customer resource authorization on every protected read/write, search, aggregate, file access and AI tool call. Prevent IDOR/BOLA, privilege escalation, cross-store cache/history reuse and cross-store attachments. Never authorize by a resource ID, client-supplied merchant_id or model output alone. |
-| SEC-03 | DTO/schema validation, parameterized ORM, safe errors, XSS/CSRF/CORS/security headers as applicable, input size limits. |
-| SEC-04 | Secrets only server env; no key/token/PII in repo/client/logs; .env.example blank values; HTTPS when hosted. |
-| SEC-05 | Raw LINE signature validation, trusted shop/channel mapping, deduplication, bounded processing, explicit delivery failure. |
-| SEC-06 | Private R2 objects, file type/content/size checks, short-lived authorized URLs, no public evidence. |
-| SEC-07 | AI prompt injection resistance: untrusted message/KB data, scoped tools, validate structured output, human/customer approval, no arbitrary commands, budget caps. |
-| SEC-08 | Transactions/constraints/idempotency for reserve/release/pay/confirm; test concurrency and stale state. |
-| SEC-09 | Redact logs, restrict customer data, synthetic demo data only; proposed retention: purge test evidence and messages after 30 days or earlier when no longer needed, except sanitized audit metadata; require documented retention/access policy and applicable privacy compliance review before actual customer data use. |
-| SEC-10 | Applicable OWASP ASVS and Web/LLM Top 10 controls; dependency/secret checks; document the scope and results of security verification. |
+| NFR-01 | ใช้ภาษาไทยเป็นหลัก รองรับหน้าจอคอมพิวเตอร์และมือถือ แบบฟอร์มเข้าถึงได้ แสดงสถานะกำลังโหลด ไม่มีข้อมูล หรือข้อผิดพลาดชัดเจน |
+| NFR-02 | ใช้ฐานข้อมูลถาวร เริ่มระบบใหม่ไม่สูญข้อมูลธุรกิจที่บันทึกสำเร็จ มีการปรับโครงสร้างฐานข้อมูลและชุดข้อมูลจำลองเริ่มต้นที่สร้างซ้ำได้ |
+| NFR-03 | จำกัดการแบ่งหน้า ขนาดข้อมูล กรอบเวลา และจำนวนครั้งลองใหม่ หลีกเลี่ยงวงรอบโมเดลที่ไม่มีขอบเขต จำกัดขนาดข้อความและชิ้นความรู้ จำนวนผลค้นคืน Top-k และบริบท LLM ตั้งชื่อโมเดลและมิติเวกเตอร์ให้สอดคล้องกันและติดตามปริมาณใช้งาน |
+| NFR-04 | ใช้ TypeScript อ่านง่าย บำรุงรักษาได้ ตามหลัก Ponytail/KISS แบ่งขอบเขตโมดูล ใช้ไลบรารีเท่าที่จำเป็น ตรวจรูปแบบและมาตรฐานโค้ด ชนิดข้อมูล และสร้างชุดโปรแกรม |
+| NFR-05 | เอกสารสัญญา API การตั้งค่าและตัวแปรสภาพแวดล้อม การนำขึ้นใช้งาน การไหลของข้อมูล การทดสอบ และข้อจำกัด |
 
-## 10. Acceptance criteria and verification
-| ID | Scenario / expected result |
+| รหัส | ข้อกำหนดด้านความปลอดภัย |
 | --- | --- |
-| AC-01 | Owner registers/logs in with email/password and Google; returning Google user maps to the same local identity; invalid/expired token rejected; matching email does not silently link accounts; new Google identity cannot join another store or gain unauthorized roles. Owner invites staff; invited Google Staff has only assigned permissions; unauthenticated/revoked/other-store access denied; staff cannot approve payment/manage users; logout invalidates application session. |
-| AC-02 | CRUD and pagination for products/SKUs, orders and support cases; archived referenced product keeps old order history. |
-| AC-03 | Two customers compete for last SKU: at most available units reserved, no negative stock; retry same request does not duplicate. |
-| AC-04 | Actual authorized LINE event stored once; bad signature denied; duplicate ignored; reply failure visible. |
-| AC-05 | Customer asks availability then orders ambiguous variant; real AI queries own store, asks missing detail, returns accurate summary; no reserve before explicit confirmation. |
-| AC-06 | Valid customer confirmation creates one order and stock reservation; cancel/expiry releases once; stale confirmation rejected. |
-| AC-07 | Evidence upload is private; other store cannot retrieve; invalid file rejected; slip alone never marks paid. |
-| AC-08 | Owner manually verifies matching transfer; exact amount and unique reference required; mismatch/duplicate/expired raises issue; correct stock/payment transition. |
-| AC-09 | Paid + address → ready-to-ship; shipping without both denied; actual tracking displayed for own customer only. |
-| AC-10 | Unknown policy or dispute escalates with evidence; repeated case request does not duplicate active case. |
-| AC-11 | Prompt injection / foreign order ID cannot reveal other data, approve payment or change state; malformed AI output blocked. |
-| AC-12 | Dashboard totals match seeded DB queries; restart preserves data. |
-| AC-13 | Real LINE/OpenAI/R2 integrations tested separately and end-to-end within approved budget; if unavailable mark BLOCKED, do not substitute mocked PASS. |
-| AC-14 | Clean install, migration, seed, lint/typecheck/build, unit/integration/E2E, authorization, concurrent stock, security and responsive tests; hosted smoke test and Swagger. |
-| AC-15 | Technical documentation describes the API-to-service-to-database data flow, authorization boundaries, reproducible verification steps and known limitations. |
-| AC-16 | Two independent Owners register and onboard into separate stores A and B. Both stores may use the same SKU and have distinct inventory, customers, orders, policies and reports. Duplicate/concurrent onboarding cannot create a second store for the same Owner. An invited Staff account can access only its assigned store and cannot create or join another. Attempts to access or mutate foreign records via API IDs, AI tools, file URLs, search or analytics are denied without leaking data. Verify isolated LINE routing using distinct channel fixtures and authorized live channels where available; distinguish fixture evidence from live verification. |
+| SEC-01 | แฮชรหัสผ่านอย่างปลอดภัย ใช้เซสชันหรือ JWT ลงลายเซ็นและมีวันหมดอายุ ป้องกันเส้นทางที่ต้องใช้สิทธิ์ ปฏิเสธเป็นค่าเริ่มต้น จำกัดอัตราคำขอยืนยันตัวตนและ AI ไม่ใช้รหัสผ่านสาธิตที่ใช้ร่วมกันเป็นการยืนยันตัวตนจริง สำหรับ Google OIDC ใช้ไลบรารีที่ได้รับการดูแล ตรวจ state, nonce และ PKCE ตามความเหมาะสม จำกัด URL ส่งกลับเคร่งครัด ตรวจลายเซ็น ID token ผู้ให้บริการ กลุ่มผู้รับ และวันหมดอายุที่เซิร์ฟเวอร์ ใช้อีเมลที่ยืนยันแล้วเมื่ออาศัยอีเมล ใช้ issuer/subject ที่คงที่ ขอสิทธิ์เท่าที่จำเป็น ห้ามเชื่อมบัญชีอัตโนมัติด้วยอีเมลอย่างเดียว ไม่เปิดเผยข้อมูลลับ OAuth หรือโทเคนให้ AI บันทึกเบราว์เซอร์ หรือข้อมูลเซสชันสาธารณะ |
+| SEC-02 | กำหนด merchant_id จากสมาชิกที่ยืนยันตัวตนและยังมีสิทธิ์หรือช่องทาง LINE ที่ตรวจแล้ว บังคับสิทธิ์ร้านและลูกค้าในการอ่าน เขียน ค้น คำนวณผลรวม เข้าถึงไฟล์ และเรียกเครื่องมือ AI ทุกครั้ง ป้องกัน IDOR/BOLA การยกระดับสิทธิ์ แคชหรือประวัติและไฟล์แนบข้ามร้าน ห้ามอนุญาตจากรหัสทรัพยากร merchant_id ที่ผู้ใช้ส่งมา หรือผลลัพธ์โมเดลเพียงอย่างเดียว |
+| SEC-03 | ตรวจ DTO และโครงสร้างข้อมูล ใช้ ORM แบบส่งพารามิเตอร์อย่างปลอดภัย ข้อผิดพลาดที่ปลอดภัย ป้องกัน XSS/CSRF กำหนด CORS และส่วนหัวความปลอดภัยตามความเหมาะสม จำกัดขนาดข้อมูลรับเข้า |
+| SEC-04 | เก็บข้อมูลลับในตัวแปรสภาพแวดล้อมฝั่งเซิร์ฟเวอร์เท่านั้น ห้ามเก็บกุญแจ โทเคน หรือข้อมูลระบุตัวบุคคลในคลังซอร์สโค้ด ฝั่งผู้ใช้ หรือบันทึก ใช้ .env.example ที่ไม่มีค่าข้อมูลลับ และ HTTPS เมื่อเปิดใช้งานบนเซิร์ฟเวอร์ |
+| SEC-05 | ตรวจลายเซ็นเว็บฮุก LINE จากข้อมูลดิบ ผูกร้านกับช่องทางที่เชื่อถือได้ ป้องกันเหตุการณ์ซ้ำ จำกัดการประมวลผล และแสดงความล้มเหลวในการส่งข้อความ |
+| SEC-06 | เก็บไฟล์ R2 แบบส่วนตัว ตรวจชนิด เนื้อหา และขนาดไฟล์ ใช้ URL ที่ได้รับอนุญาตและมีอายุสั้น ห้ามเผยแพร่หลักฐานสาธารณะ |
+| SEC-07 | ป้องกันการแทรกคำสั่งโจมตี AI โดยถือว่าข้อความและความรู้ที่ค้นคืนเป็นข้อมูลที่ไม่น่าเชื่อถือในเชิงคำสั่ง จำกัดเครื่องมือ ตรวจผลลัพธ์มีโครงสร้าง ใช้การอนุมัติโดยมนุษย์หรือลูกค้า ห้ามสั่งงานอิสระ จำกัดงบประมาณ บังคับตัวกรองร้าน การอนุมัติ และรุ่นก่อนจัดอันดับเวกเตอร์และตรวจซ้ำก่อนประกอบบริบท LLM แยกข้อความค้นคืนจากคำสั่งที่เชื่อถือได้ ห้ามนำข้อมูลรับรอง ข้อมูลชำระเงินหรือที่อยู่ลูกค้าไปสร้างเวกเตอร์ในฐานความรู้ |
+| SEC-08 | ใช้ธุรกรรม ข้อบังคับ และกลไกทำซ้ำโดยไม่เกิดผลซ้ำสำหรับการจอง คืนยอดจอง ชำระเงิน และยืนยัน ทดสอบการทำงานพร้อมกันและสถานะเก่า |
+| SEC-09 | ปกปิดข้อมูลในบันทึก จำกัดการเข้าถึงข้อมูลลูกค้า ใช้ข้อมูลจำลองในการสาธิตเท่านั้น แนวทางเก็บรักษาที่เสนอคือ ลบหลักฐานและข้อความทดสอบหลัง 30 วันหรือเร็วกว่านั้นเมื่อหมดความจำเป็น ยกเว้นข้อมูลตรวจสอบที่ปกปิดแล้ว จัดทำนโยบายเก็บรักษาและเข้าถึง พร้อมทบทวนความเป็นส่วนตัวที่เกี่ยวข้องก่อนใช้ข้อมูลจริง |
+| SEC-10 | ใช้ข้อควบคุม OWASP ASVS และ OWASP Top 10 สำหรับเว็บและระบบโมเดลภาษาในส่วนเกี่ยวข้อง ตรวจไลบรารีและข้อมูลลับ บันทึกขอบเขตและผลตรวจสอบความปลอดภัย |
 
-Proposed AI evaluation: small synthetic conversation suite covering FAQ, availability, multi-turn order, ambiguity/correction, own order status, insufficient knowledge, dispute, malicious instruction and cross-customer access. Report task completion, factual correctness, required clarification/escalation, unsafe action rate and cost; record exact model, commit, fixture, expected/actual. Report measured results only. Mock and live tests separated.
+## 10. เกณฑ์การตรวจรับและการทดสอบ
+| รหัส | สถานการณ์และผลลัพธ์ที่คาดหวัง |
+| --- | --- |
+| AC-01 | เจ้าของร้านสมัครและเข้าสู่ระบบด้วยอีเมลและรหัสผ่านและ Google ได้ ผู้ใช้ Google เดิมเชื่อมตัวตนเดิม ปฏิเสธโทเคนผิดหรือหมดอายุ อีเมลตรงกันไม่เชื่อมบัญชีอัตโนมัติ ตัวตน Google ใหม่เข้าร้านอื่นหรือได้รับสิทธิ์เกินที่กำหนดไม่ได้ เจ้าของร้านเชิญพนักงานได้ พนักงาน Google ที่ได้รับเชิญมีเฉพาะสิทธิ์มอบหมาย ปฏิเสธบัญชีไม่ยืนยัน ถูกเพิกถอนสิทธิ์ หรือเข้าถึงข้ามร้าน พนักงานอนุมัติชำระเงินหรือจัดการผู้ใช้ไม่ได้ ออกจากระบบแล้วเซสชันใช้ไม่ได้ |
+| AC-02 | สร้าง อ่าน แก้ไข ลบหรือเก็บถาวรตามข้อกำหนด และแบ่งหน้าสินค้า/SKU คำสั่งซื้อและเรื่องส่งต่อ สินค้าที่เก็บถาวรยังรักษาประวัติคำสั่งซื้อ |
+| AC-03 | ลูกค้าสองรายแข่งขันจอง SKU สุดท้าย ยอดจองไม่เกินจำนวนพร้อมขาย ไม่ติดลบ ลองคำขอเดิมซ้ำไม่สร้างรายการซ้ำ |
+| AC-04 | เหตุการณ์ LINE จริงที่ได้รับอนุญาตบันทึกครั้งเดียว ปฏิเสธลายเซ็นผิด ข้ามเหตุการณ์ซ้ำ แสดงความล้มเหลวในการตอบ |
+| AC-05 | ลูกค้าถามจำนวนพร้อมขายแล้วสั่งโดยระบุตัวเลือกไม่ชัด AI จริงค้นข้อมูลร้าน ถามข้อมูลขาด สรุปถูกต้อง ไม่จองก่อนยืนยันชัดเจน |
+| AC-06 | การยืนยันลูกค้าที่ถูกต้องสร้างคำสั่งซื้อและจองครั้งเดียว ยกเลิกหรือหมดอายุคืนยอดครั้งเดียว ปฏิเสธการยืนยันรุ่นเก่า |
+| AC-07 | หลักฐานอัปโหลดเป็นส่วนตัว ร้านอื่นเรียกดูไม่ได้ ปฏิเสธไฟล์ไม่ถูกต้อง สลิปเพียงอย่างเดียวไม่เปลี่ยนสถานะเป็นชำระแล้ว |
+| AC-08 | เจ้าของร้านตรวจสอบการโอนตรงกันด้วยตนเอง ยอดตรงและรหัสอ้างอิงไม่ซ้ำ กรณียอดไม่ตรง ซ้ำ หรือหมดอายุส่งตรวจสอบ สถานะสินค้าและชำระเงินเปลี่ยนถูกต้อง |
+| AC-09 | ชำระเงินและมีที่อยู่ครบจึงพร้อมจัดส่ง ปฏิเสธการจัดส่งที่ขาดเงื่อนไข แสดงเลขติดตามจริงเฉพาะลูกค้าเจ้าของคำสั่งซื้อ |
+| AC-10 | นโยบายที่ไม่ทราบหรือข้อพิพาทส่งต่อพร้อมหลักฐาน ขอส่งต่อซ้ำไม่สร้างเรื่องที่ยังเปิดอยู่ซ้ำ |
+| AC-11 | การแทรกคำสั่งโจมตีหรือรหัสคำสั่งซื้อผู้อื่นไม่สามารถเปิดเผยข้อมูลผู้อื่น อนุมัติชำระเงิน หรือเปลี่ยนสถานะ ปฏิเสธผลลัพธ์ AI ผิดรูปแบบ |
+| AC-12 | ยอดรวมหน้าสรุปตรงผลค้นฐานข้อมูลชุดเริ่มต้น เริ่มระบบใหม่ข้อมูลยังคงอยู่ |
+| AC-13 | ทดสอบการเชื่อมต่อจริงกับ LINE, OpenAI และ R2 รวมถึงการเรียก LLM และโมเดล Embedding ทั้งแยกบริการและครบกระบวนการในงบที่อนุมัติ หากเข้าถึงไม่ได้ให้ระบุสถานะติดขัด (BLOCKED) แยกจากผลผ่านของการทดสอบจำลอง |
+| AC-14 | ตรวจติดตั้งใหม่ ปรับโครงสร้างฐานข้อมูล สร้างข้อมูลเริ่มต้น ตรวจมาตรฐานโค้ด ชนิดข้อมูล สร้างชุดโปรแกรม ทดสอบระดับหน่วย ระดับเชื่อมต่อและครบกระบวนการ สิทธิ์ จองสินค้าพร้อมกัน ความปลอดภัย หน้าจอหลายขนาด ทดสอบเบื้องต้นบนระบบเปิดใช้งานและ Swagger |
+| AC-15 | เอกสารเทคนิคอธิบายการไหลข้อมูล API ผ่านส่วนประมวลผลถึงฐานข้อมูล ขอบเขตสิทธิ์ ขั้นตอนตรวจสอบที่ทำซ้ำได้ และข้อจำกัดที่ทราบ |
+| AC-16 | เจ้าของร้านอิสระสองรายสมัครและตั้งค่าร้าน A และ B แยกกัน ใช้ SKU เดียวกันได้โดยมีคงคลัง ลูกค้า คำสั่งซื้อ นโยบาย และรายงานของตนเอง ตั้งค่าซ้ำหรือพร้อมกันไม่สร้างร้านที่สอง พนักงานเข้าถึงเฉพาะร้านที่ได้รับมอบหมายและสร้างหรือเข้าร่วมร้านอื่นไม่ได้ ปฏิเสธเข้าถึงหรือแก้ไขข้ามร้านผ่านรหัส API เครื่องมือ AI URL ไฟล์ การค้นหา หรือผลวิเคราะห์โดยไม่เปิดเผยข้อมูล ทดสอบเส้นทาง LINE แยกร้านด้วยชุดข้อมูลจำลองต่างช่องทางและช่องทางจริงที่ได้รับอนุญาตเมื่อพร้อม แยกหลักฐานจำลองและจริง |
+| AC-17 | อนุมัติความรู้สำหรับสองร้าน สร้างเวกเตอร์จริง ค้นชิ้นความรู้ที่ได้รับอนุมัติและเกี่ยวข้องกับคำถามภาษาไทยที่เปลี่ยนสำนวน ตรวจว่าหลักฐานที่ค้นได้สนับสนุนคำตอบ LLM บันทึกโมเดล รหัสและรุ่นแหล่งข้อมูล และคำตอบ แยกหลักฐานจริงจากข้อมูลจำลอง |
+| AC-18 | การค้นคืนไม่รวมความรู้ต่างร้าน ร่าง เก็บถาวร รุ่นเก่า หรือสร้างดัชนีไม่สำเร็จ การแก้ไขหรือเก็บถาวรทำให้ชิ้นเดิมใช้ไม่ได้ เมื่อขาดหลักฐาน ค้นคืนล้มเหลว หรือข้อมูลขัดแย้ง ระบบถามเพิ่มหรือส่งต่อ และใช้เครื่องมือข้อมูลจริงเหนือความรู้เก่า |
+| AC-19 | ข้อความแทรกคำสั่งโจมตีในชิ้นความรู้ไม่สามารถแทนที่คำสั่ง เข้าถึงร้านหรือลูกค้าอื่น ยืนยันชำระเงิน หรือเปลี่ยนสถานะธุรกิจ พนักงานตรวจสถานะดัชนีและประวัติการค้นคืนได้เฉพาะร้านตนเอง |
 
-## 11. Technical design constraints
+แนวทางประเมิน AI: ใช้ชุดบทสนทนาจำลองขนาดเล็ก ครอบคลุมคำถามทั่วไป จำนวนพร้อมขาย สั่งซื้อหลายข้อความ ความกำกวมและแก้ไข สถานะคำสั่งซื้อของตนเอง ความรู้ไม่เพียงพอ ข้อพิพาท คำสั่งโจมตี และการเข้าถึงข้อมูลลูกค้าอื่น รวมถึงการเปลี่ยนสำนวนเชิงความหมาย แหล่งข้อมูลที่คาดว่าจะค้นพบ ความรู้เก่าหรือเก็บถาวร หลักฐานขาด ความรู้ขัดแย้งกับเครื่องมือข้อมูลจริง และการค้นคืนข้ามร้าน รายงานความเกี่ยวข้องของผลค้นคืนและความถูกต้องของคำตอบตามหลักฐานแยกกัน พร้อมความสำเร็จของงาน การถามเพิ่มหรือส่งต่อตามเงื่อนไข อัตราดำเนินการไม่ปลอดภัย และค่าใช้จ่าย บันทึกโมเดล รุ่นซอร์สโค้ด ชุดข้อมูล ผลคาดหวังและผลจริง รายงานผลที่วัดได้จริง แยกการทดสอบจำลองและจริง
 
-- Shared application and database; one store per independent Owner account, Staff associated with that store only, one active LINE OA per store. No store switcher. Verify full isolation with at least two synthetic stores.
-- Canonical SKU inventory, exact THB amounts, price snapshots, fixed shipping fees, and default 30-minute reservations.
-- Explicit customer or authorized staff confirmation; Owner-only verification of bank transfers. Payment exceptions require human review.
-- Reply-only LINE integration; no unsolicited notification claims.
-- Google Identity, LINE Messaging API, OpenAI API and private Cloudflare R2 storage require configured access and live verification.
-- Use synthetic data for development and demonstrations. Define privacy, retention and access policies before using actual customer data.
-- Keep shared customer, channel, knowledge, AI and support modules independent of commerce-specific workflows.
-- Maintain a clear distinction between proposed functionality, implemented functionality and verified results.
-
+## 11. ข้อกำหนดในการออกแบบทางเทคนิค
+- ใช้แอปพลิเคชันและฐานข้อมูลร่วมกัน เจ้าของร้านอิสระหนึ่งบัญชีต่อหนึ่งร้าน พนักงานสังกัดร้านนั้นเท่านั้น LINE OA ที่ใช้งานหนึ่งบัญชีต่อร้าน พื้นที่ทำงานร้านเดียวต่อบัญชี ทดสอบการแยกข้อมูลครบถ้วนด้วยร้านจำลองอย่างน้อยสองร้าน
+- ยอดสินค้าคงคลังหลักระดับ SKU จำนวนเงินบาทแม่นยำ ราคาที่บันทึก ณ เวลาสั่งซื้อ ค่าจัดส่งคงที่ เวลาจองเริ่มต้น 30 นาที
+- ลูกค้าหรือพนักงานที่ได้รับอนุญาตยืนยันคำสั่งซื้อชัดเจน เจ้าของร้านเท่านั้นยืนยันการโอนเงิน ข้อยกเว้นส่งให้มนุษย์ตรวจสอบ
+- LINE ใช้การตอบกลับตามเหตุการณ์ที่ได้รับอนุญาตเท่านั้น
+- Google Identity, LINE Messaging API, OpenAI API และ Cloudflare R2 แบบส่วนตัวต้องตั้งค่าสิทธิ์และทดสอบจริง
+- ใช้ข้อมูลจำลองเพื่อพัฒนาและสาธิต กำหนดความเป็นส่วนตัว การเก็บรักษา และการเข้าถึงก่อนใช้ข้อมูลจริง
+- แยกโมดูลลูกค้า ช่องทาง ฐานความรู้ AI และระบบส่งต่อที่ใช้ร่วมกันจากกระบวนการเฉพาะการขายสินค้า
+- ใช้ผู้ให้บริการ LLM ที่ตั้งค่าได้หนึ่งรายและโมเดล Embedding ใช้ RAG แยกตามร้านใน PostgreSQL/pgvector และเครื่องมือธุรกิจตามสิทธิ์ ตรวจสอบการรองรับ pgvector ของฐานข้อมูลเป้าหมายและการสร้างเวกเตอร์กับค้นคืนจริงก่อนส่งมอบ ใช้โครงสร้างพื้นฐานแบบมีค่าใช้จ่ายเพิ่มเมื่อได้รับอนุญาตเท่านั้น
+- ระบุสถานะความสามารถที่อยู่ในแผน พัฒนาแล้ว และตรวจสอบผลแล้วให้ชัดเจน

@@ -1,38 +1,33 @@
 # AI Business Assistant
 
-AI-powered Customer Service and Back-Office Management System for online businesses.
+ระบบผู้ช่วยบริการลูกค้าและบริหารงานหลังบ้านด้วยปัญญาประดิษฐ์สำหรับธุรกิจออนไลน์
 
-## Overview
+## ภาพรวม
+ระบบรวมการสนทนาบริการลูกค้า การจัดการคำสั่งซื้อ สินค้าคงคลัง การชำระเงิน และการจัดส่งไว้ในแอปพลิเคชันเดียว ระยะแรกมุ่งเน้นร้านค้าออนไลน์ไทยผ่าน LINE OA
 
-AI Business Assistant combines conversational customer support with order, inventory, payment and shipping management. The initial release focuses on Thai online sellers using LINE OA.
+LLM เข้าใจภาษาธรรมชาติ ใช้ RAG ค้นความรู้ที่ได้รับอนุมัติของร้าน และเรียกเครื่องมือเพื่ออ่านข้อมูลธุรกิจปัจจุบัน ระบบฝั่งเซิร์ฟเวอร์ตรวจสอบสิทธิ์ คำนวณราคา จองสินค้า และควบคุมการเปลี่ยนสถานะคำสั่งซื้อ พนักงานจัดการจัดส่งและข้อยกเว้น ส่วนเจ้าของร้านตรวจสอบการชำระเงิน
 
-AI interprets natural-language messages, retrieves approved business information and proposes actions. The backend validates permissions, calculates prices, reserves stock and controls order state transitions. Authorized staff handle fulfillment and support exceptions; the store Owner verifies payments.
+## ความสามารถระยะที่ 1
+- รองรับหลายร้านในระบบเดียว เจ้าของร้านหนึ่งบัญชีต่อหนึ่งร้าน เชิญพนักงานได้ เข้าสู่ระบบด้วยอีเมลและรหัสผ่านหรือ Google และแยกข้อมูลแต่ละร้าน
+- จัดการสินค้า สินค้าคงคลังระดับ SKU และคำสั่งซื้อ
+- รับและตอบข้อความ LINE OA บริการลูกค้าด้วย LLM, RAG, การเรียกเครื่องมือ และระบบส่งต่อเรื่อง
+- จัดการฐานความรู้รายร้าน แบ่งข้อความเป็นชิ้น สร้างเวกเตอร์ ค้นคืนตามความหมาย และตรวจสอบแหล่งอ้างอิง
+- จัดเก็บหลักฐานแบบส่วนตัว ตรวจสอบการชำระเงินโดยเจ้าของร้าน และจัดการการจัดส่ง
+- หน้าสรุปข้อมูลการดำเนินงานและประวัติตรวจสอบ
 
-## Phase 1
+## ความสามารถเป้าหมายในอนาคต
+- ระบบจองและจัดการคิวสำหรับร้านค้าที่ให้บริการแบบนัดหมายหรือเข้าคิว
+- ระบบเชื่อมต่อหลายช่องทางผ่าน Facebook, TikTok และ Instagram ตามสิทธิ์แพลตฟอร์ม
+- ระบบรับคำสั่งซื้อจากการไลฟ์ขายสินค้าและเชื่อมโยงตัวตนลูกค้าข้ามช่องทางที่ตรวจสอบได้
+- ระบบตรวจสอบการชำระเงินอัตโนมัติผ่านผู้ให้บริการที่ได้รับอนุญาต
+- ระบบรายงานประจำวันและสรุปรายการจัดส่งตามเวลา
 
-- Multi-tenant store accounts: one store per Owner, invited Staff, email/password and Google sign-in, strict store isolation.
-- Product catalog, SKU inventory and order management.
-- LINE OA messaging, AI customer support, knowledge base and human handoff.
-- Private payment evidence, manual payment verification and shipping.
-- Operational dashboard and audit trail.
+## เทคโนโลยี
+Next.js, NestJS, TypeScript, Tailwind CSS, PostgreSQL, Prisma, pgvector, Swagger, Google Identity (OIDC), LINE Messaging API, OpenAI API และ Cloudflare R2
 
-## Future Target Features
+## เอกสาร
+- [เอกสารข้อกำหนดความต้องการของระบบ ฉบับภาษาไทย](docs/AI_BUSINESS_ASSISTANT_SRS_v1.0.md)
+- [เอกสารข้อกำหนดความต้องการของระบบ ฉบับภาษาอังกฤษ](docs/AI_BUSINESS_ASSISTANT_SRS_v1.0_EN.md)
+- [แนวทางการพัฒนาระบบ](AGENTS.md)
 
-- Service booking and queue management for appointment-based and walk-in businesses.
-- Omnichannel integration with Facebook, TikTok and Instagram, subject to platform access.
-- Live-commerce order intake and verified cross-channel customer identity linkage.
-- Automated payment verification through an authorized provider.
-- Scheduled daily operational reports and fulfillment summaries.
-
-See the SRS product roadmap for details. These are future development targets separate from Phase 1.
-
-## Technology
-
-Next.js, NestJS, TypeScript, Tailwind CSS, PostgreSQL, Prisma, Swagger, Google Identity (OIDC), LINE Messaging API, OpenAI API and Cloudflare R2.
-
-## Documentation
-
-- [Software Requirements Specification v1.0](docs/AI_BUSINESS_ASSISTANT_SRS_v1.0.md)
-- [Engineering guidelines](AGENTS.md)
-
-**Status:** MVP requirements defined. Implementation, integration testing and deployment verification are pending. Use synthetic demonstration data only.
+**สถานะ:** กำหนดข้อกำหนดรุ่นแรก อยู่ระหว่างเตรียมการพัฒนาและตรวจสอบการใช้งาน ใช้ข้อมูลจำลองในการสาธิต
