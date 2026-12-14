@@ -33,7 +33,7 @@ Store customers contact the store through LINE OA to ask about products, place o
 ### 2.1 Phase 1 — Core features (Must)
 - Multi-tenant application with one store per independent Store Owner account and invited Store Staff. Support email/password or Google Login (OpenID Connect), logout, separate platform and store authorization, and strict tenant isolation.
 - Platform administration for store directory and account status, platform staff account management and platform-level audit history according to role.
-- Product catalog, SKU/variants, prices, available/reserved stock and stock adjustments.
+- General merchandise catalog with store-defined categories and attributes, SKU/variants, prices, available/reserved stock and stock adjustments.
 - LINE OA inbound chat/reply and unified internal inbox; admin can create an order manually.
 - LLM-based customer support with Retrieval-Augmented Generation (RAG) and scoped tool calling: understand Thai, retrieve relevant approved store knowledge, use live business records, clarify missing information, propose orders, obtain confirmation and escalate exceptions.
 - Order lifecycle: confirmation, atomic stock reservation, expiry/cancel release, payment evidence and manual verification, shipping details, ready-to-ship, shipment and completion.
@@ -134,8 +134,8 @@ Customers have no application account or user role. They communicate with the st
 ### 4.2 Products and inventory (FR-02)
 | ID | Requirement |
 | --- | --- |
-| FR-02.01 | Create, read, update, archive products and SKU/variants with price, status and stock. Search/filter/pagination. |
-| FR-02.02 | SKU unique per store; every sellable item has one canonical variant/SKU identity. Products without options have one default variant. The variant stores inventory and current price; Product is the catalog parent, not a second stock counter. |
+| FR-02.01 | Create, read, update, archive products and SKU/variants with price, status and stock. Search/filter/pagination. Support general merchandise in store-defined categories without hardcoded business types. Store Owner defines product name, category, description, attributes, sales unit, price and applicable options such as color, size or volume. AI uses recorded product information and clarifies missing details. Updating the current selling price preserves historical order prices. |
+| FR-02.02 | SKU unique per store; every sellable item has one canonical variant/SKU identity. Products without options have one default variant. The variant stores inventory and current price; Product is the catalog parent, not a second stock counter. Options and attributes are store-defined; each sellable variant has its own SKU, price and inventory. |
 | FR-02.03 | Record stock receipts, adjustments, reservations, releases and sales as movements; never negative. |
 | FR-02.04 | Show available/reserved/sold metrics from one canonical SKU inventory model: unsold_qty, reserved_qty; available = unsold_qty - reserved_qty; sold is derived from completed SALE movements. Unsold means units not yet sold, not warehouse physical count. Stock receipt/adjustment cannot violate 0 <= reserved_qty <= unsold_qty. Archive referenced items without destroying order history. |
 
@@ -302,7 +302,7 @@ External integrations require authorized credentials and explicit spending limit
 | ID | Scenario / expected result |
 | --- | --- |
 | AC-01 | Owner registers/logs in with email/password and Google; returning Google user maps to the same local identity; invalid/expired token rejected; matching email does not silently link accounts; new Google identity cannot join another store or gain unauthorized roles. Owner invites staff; invited Google Staff has only assigned permissions; unauthenticated/revoked/other-store access denied; staff cannot approve payment/manage users; logout invalidates application session. |
-| AC-02 | CRUD and pagination for products/SKUs, orders and support cases; archived referenced product keeps old order history. |
+| AC-02 | CRUD and pagination for products/SKUs, orders and support cases; archived referenced product keeps old order history. Test different store-defined product categories, products with and without variants, configurable attributes, lookup from recorded catalog data, and current price changes that preserve historical order prices. |
 | AC-03 | Two customers compete for last SKU: at most available units reserved, no negative stock; retry same request does not duplicate. |
 | AC-04 | Actual authorized LINE event stored once; bad signature denied; duplicate ignored; reply failure visible. |
 | AC-05 | Customer asks availability then orders ambiguous variant; real AI queries own store, asks missing detail, returns accurate summary; no reserve before explicit confirmation. |
