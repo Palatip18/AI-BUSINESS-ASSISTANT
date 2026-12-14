@@ -42,9 +42,12 @@ Store customers contact the store through LINE OA to ask about products, place o
 - External integrations: LINE Messaging API (communication), OpenAI API (LLM and embeddings), Cloudflare R2 (private evidence storage) and Google Identity (authentication). Verify availability, access and authorized usage budget before live calls.
 - Real API, DB, responsive UI, Swagger, tests, README, deploy/smoke verification.
 
+- Store Owner AI on/off control; continue recording incoming messages while AI is disabled.
+- Per-store prepaid service credits, top-ups, available-balance enforcement, metered token/service charges and usage history.
+
 ### 2.2 Phase 1 — Additional features (Should)
 - English chat, product image management, configurable low-stock alerts, canned staff replies, richer analytics.
-- Optional external bank-slip verification, only with approved provider, budget and real verification evidence; not a prerequisite for manual verification.
+- Paid optional automatic transfer verification through an approved external provider with verified transaction evidence. Stores may enable the add-on at the published service rate subject to available credits and provider readiness.
 
 ### 2.3 Future target features (Product Roadmap)
 
@@ -55,7 +58,6 @@ Future development targets that extend the product beyond Phase 1:
 | Service Booking & Queue Management | Support appointment-based and walk-in businesses such as salons, repair shops and car washes; manage services, durations, staff/resource schedules, bookings, rescheduling, cancellations, check-in and queue status. Backend validates availability and prevents duplicate bookings. |
 | Omnichannel Integration | Add Facebook Messenger, Instagram DM and TikTok subject to platform access, consolidate messages in the store inbox, and reuse the AI engine and store business data. |
 | Live Commerce | Receive live-commerce orders, consolidate items and link customer identities across channels using verified information. |
-| Automated Payment Verification | Verify payments through authorized providers and handle exceptions. |
 | Automated Daily Reporting | Generate scheduled sales, fulfillment and outstanding-work summaries. |
 | Online Storefront and AI Live Chat | Display products, accept orders and let customers chat with AI on the store website, with conversation history retained in the store's system. |
 
@@ -65,7 +67,7 @@ Extension approach: share account, store authorization, customer, messaging, kno
 
 Phase 1 uses LINE OA as the sole customer messaging channel, with one independently connected LINE OA per store. The release supports sales from product inquiries and order intake to payment verification and fulfillment. Store Owners and Store Staff use the store dashboard; Platform Owners and Platform Staff use a separate administration interface.
 
-Payments use bank transfers according to store settings and manual verification by the Store Owner. Staff record shipping carriers and tracking numbers. PostgreSQL and pgvector store business data and RAG knowledge.
+Customers transfer to the store's configured account. AI receives and extracts slip details for review; the Store Owner verifies the transfer or uses the paid automatic verification add-on when available. Staff record shipping carriers and tracking numbers. PostgreSQL and pgvector store business data and RAG knowledge.
 
 ## 3. Roles and permissions
 
@@ -85,6 +87,8 @@ Users are divided into platform administration and store operations.
 | View store directory and account status | Yes | Yes |
 | Invite/revoke Platform Staff | Yes | No |
 | View platform audit history | Yes | No |
+| Set service rates and manage verified top-ups | Yes | No |
+| View platform credit and usage summaries | Yes | Only operational metadata needed for support |
 
 The administration interface exposes only store and account metadata needed for platform operations. Platform roles do not automatically grant access to store chats, customer records, payment evidence, knowledge or business-data mutations.
 
@@ -96,6 +100,8 @@ The administration interface exposes only store and account metadata needed for 
 | Products and inventory | Yes | Yes |
 | Inbox, orders and customers | Yes | Yes |
 | Verify payment | Yes | No |
+| Enable or disable store AI | Yes | No |
+| Top up credits, view balance/charges, enable paid add-ons | Yes | No |
 | Shipping and support cases | Yes | Yes |
 | Manage and approve knowledge | Yes | Read and test retrieval |
 | Operational dashboard | Yes | Yes |
@@ -115,7 +121,7 @@ Customers have no application account or user role. They communicate with the st
 | FR-01.01 | Store Owner registers with email/password or Google and completes onboarding to create exactly one store and Owner membership atomically. Returning users enter their own store; repeated onboarding cannot create a second store. Passwords are securely hashed. Store Staff join an existing store through an expiring single-use invitation accepted by the intended authenticated account; no self-promotion, second store membership or automatic account linking. |
 | FR-01.02 | Server validates session/JWT; protect routes and APIs. |
 | FR-01.03 | Store Owner adds/revokes store staff, updates store settings and public sales/payment/shipping policies. Revocation takes effect on subsequent protected requests. |
-| FR-01.04 | Support multiple independent stores in the same application. Derive the store context from the authenticated account's active membership on the server; do not trust client-supplied store IDs. Each store has its own settings, staff, customers, products, inventory, orders, payment information, evidence, conversations, knowledge, AI context, cases and reports. An unbound or revoked account cannot access store data. |
+| FR-01.04 | Support multiple independent stores in the same application. Derive the store context from the authenticated account's active membership on the server; do not trust client-supplied store IDs. Each store has its own settings, staff, customers, products, inventory, orders, payment information, evidence, conversations, knowledge, AI context, cases and reports. An unbound or revoked account cannot access store data. Credit wallets, top-ups, usage and add-on entitlements are also tenant-scoped. |
 | FR-01.05 | Store Owner and Store Staff can register/sign in with Google via OpenID Connect as an alternative to email/password. Validate the Google identity server-side, map the stable issuer/subject to a local UserAccount, and issue the same application session. Google sign-in does not grant store membership, Store Owner privileges in an existing store, or bypass invitations. Do not automatically merge accounts solely by matching email. Explicit authenticated linking or a separate account-recovery flow is required for an existing account. Logout terminates the application session. |
 | FR-01.06 | Each store Owner can configure and disconnect the store's own LINE OA. Phase 1 supports one active LINE OA per store, not one shared OA for the entire application. A channel cannot be actively bound to two stores. Validate incoming webhook signatures with the bound channel secret before processing and send replies with the corresponding credential. Protect channel credentials server-side with encrypted storage or a server-side secret reference; never expose credentials to the browser or AI. Enable LINE OA webhooks and disable native LINE auto-replies that would duplicate application replies. |
 | FR-01.07 | Provision the initial Platform Owner securely. The Platform Owner can invite and revoke Platform Staff through expiring single-use invitations bound to the intended authenticated recipient. Authorized platform accounts support email/password or Google sign-in. Public registration cannot create a platform role or elevate privileges. |
@@ -141,7 +147,7 @@ Customers have no application account or user role. They communicate with the st
 ### 4.4 AI Customer Support (FR-04)
 | ID | Requirement |
 | --- | --- |
-| FR-04.01 | Use a real large language model (LLM) through the AI provider to understand Thai natural language, intent, context, product/variant/quantity and follow-up questions; use RAG and scoped tool calling as applicable. Mock models are limited to tests/simulator. Once LINE OA is connected and store information is ready, AI handles conversations automatically using store data and business rules; no mode selection or per-message approval is required. |
+| FR-04.01 | Use a real large language model (LLM) through the AI provider to understand Thai natural language, intent, context, product/variant/quantity and follow-up questions; use RAG and scoped tool calling as applicable. Mock models are limited to tests/simulator. When LINE OA is connected, store data is ready, AI is enabled and sufficient credits are available, AI handles conversations automatically using store data and business rules without per-message approval. |
 | FR-04.02 | Answer general product, stock, shipping, payment-policy and return-policy questions using RAG over approved store knowledge and tools over canonical database records. Retrieve live prices, stock, payment and shipment status through tools, not embeddings. Do not guess prices, stock or policy. |
 | FR-04.03 | Ask for missing/conflicting details before proposing order; handle customer correction and topic changes without silently duplicating orders. |
 | FR-04.04 | Expose narrow tools: search products, get availability, search approved knowledge, get own order/payment/shipment status, propose order draft, request handoff. Server binds store/customer IDs and validates args/results; no raw SQL or arbitrary tools. |
@@ -152,6 +158,7 @@ Customers have no application account or user role. They communicate with the st
 | FR-04.09 | RAG ingestion: split approved knowledge text into bounded chunks, generate embeddings using the configured embedding model, and store vectors in PostgreSQL with pgvector, alongside merchant_id, knowledge item/version, chunk ID and model metadata. Reindex when knowledge or the embedding model changes; never mix incompatible embedding spaces. Use the existing database, not a separate vector service. |
 | FR-04.10 | RAG retrieval: generate a query embedding using the compatible model, filter by the verified store and approved/effective/current/indexed knowledge before ranking, retrieve a bounded top-k by semantic similarity, and apply a relevance threshold validated on test data. Supply the retrieved excerpts and source identifiers to the LLM as untrusted reference data, not instructions. If relevant knowledge is absent or retrieval fails, clarify, use an authorized live-data tool where appropriate, or hand off; never invent a policy. |
 | FR-04.11 | Record retrieved source/chunk IDs and versions, retrieval outcome and tool references in the authorized store's AI trace; expose the sources for staff review. The LLM generates a grounded response with bounded context, not autonomous business-state changes. Allow authorized staff to inspect indexing status and test knowledge retrieval for their own store. |
+| FR-04.12 | Store Owner can enable/disable AI store-wide; default disabled until enabled. While disabled, persist incoming LINE messages but do not invoke AI for replies or automatic business actions, or send pending AI replies. Check state before model calls, business mutations and message delivery. Record completed work accurately. On re-enable, handle eligible new messages without automatically replaying backlog; human takeover and insufficient-credit blocks remain effective. |
 
 ### 4.5 Order lifecycle (FR-05)
 | ID | Requirement |
@@ -168,16 +175,17 @@ Customers have no application account or user role. They communicate with the st
 | ID | Requirement |
 | --- | --- |
 | FR-06.01 | Show amount due and approved merchant payment instructions. Receive evidence through LINE or protected admin upload; status PENDING_VERIFICATION. Collect delivery name/phone/address at confirmation or later; ask only for missing fields. Shipping fee is a store-configured nonnegative fixed THB amount (default zero), included in the confirmed summary; no promotions/tax engine in MVP. |
-| FR-06.02 | Store evidence privately; authorized Owner manually checks actual transfer (external bank statement/check outside system) and records verified amount, unique reference and decision. AI/OCR/image alone cannot confirm payment. |
+| FR-06.02 | Store evidence privately. AI extracts visible slip fields such as amount, time and reference where legible, compares against the order total and displays preliminary findings and uncertainty. Unreadable evidence goes to manual review. Store Owner verifies the actual transfer via bank records and records amount, unique reference and decision. Image/AI extraction is not proof of a transaction. |
 | FR-06.03 | Compare verified amount to canonical amount due; exact full transfer only in Phase 1. Invalid, mismatched, partial or duplicate references become issue/review, not paid. No automatic refund. |
-| FR-06.04 | Confirm payment and finalize reservation/stock effect in a transaction, idempotent; reduce unsold_qty and reserved_qty by the reserved item quantities once, record SALE movements and reviewer/time/reason. Never treat unverified evidence as revenue. |
+| FR-06.04 | Confirm payment and finalize reservation/stock effect in a transaction, idempotent; reduce unsold_qty and reserved_qty by the reserved item quantities once, record SALE movements and reviewer or provider verification evidence, time and reason. Never treat unverified evidence as revenue. |
 | FR-06.05 | For expired/cancelled orders or conflicting reference, block automatic confirmation and escalate. Handle evidence retrieval errors without losing order. |
+| FR-06.06 | Paid automatic slip verification add-on: Store Owner opts in to extra credit charges. Backend uses an authorized provider and trusted transaction evidence, validating full amount, recipient/destination account, unique reference and eligible order state before confirmation. Unclear results, unavailable provider, insufficient credit or mismatch remain pending for Owner review. Live activation depends on provider readiness. |
 
 ### 4.7 Support cases (FR-07)
 | ID | Requirement |
 | --- | --- |
 | FR-07.01 | AI or staff creates case with store/customer/conversation/order context, category, reason, evidence summary and status. |
-| FR-07.02 | Assign to authorized staff, list/filter/paginate, update notes, resolve/reopen; avoid duplicate active cases for same issue/event. When a case requires human takeover, pause automated replies for that conversation only while continuing to record incoming messages. After staff resolve all takeover cases for the conversation, automatically resume AI on the next incoming message. Recheck state before sending to prevent overlapping AI replies. |
+| FR-07.02 | Assign to authorized staff, list/filter/paginate, update notes, resolve/reopen; avoid duplicate active cases for same issue/event. When a case requires human takeover, pause automated replies for that conversation only while continuing to record incoming messages. After staff resolve all takeover cases for the conversation, resume AI on the next incoming message only if store AI is enabled and sufficient credits are available. Recheck state before sending to prevent overlapping AI replies. |
 | FR-07.03 | Human replies use only valid LINE reply mechanisms for the currently permitted event, or documented manual OA handling. If channel cannot deliver, mark unsent/manual follow-up required. |
 | FR-07.04 | Preserve support history and distinguish AI output from human actions. |
 
@@ -188,6 +196,18 @@ Customers have no application account or user role. They communicate with the st
 | FR-08.02 | Link metrics to filtered detail and show empty/loading/error states; no fictional metrics in normal runtime. |
 | FR-08.03 | Display audit events and operational issues according to permission; no credentials/PII in analytics. |
 
+### 4.9 Credits and service billing (FR-09)
+| ID | Requirement |
+| --- | --- |
+| FR-09.01 | Each store has a prepaid service-credit wallet. Store Owner creates top-up requests and views balance, held credits, available credits and history. Credit only after trusted confirmation of receipt of funds. Top-ups are separate from customers' merchandise payments. Select the top-up payment method before live activation. |
+| FR-09.02 | Platform Owner sets service rates by model and usage category, including input/output tokens, embeddings, image processing and external slip checks. Retain rate versions and effective periods; display rates to Store Owner before use. |
+| FR-09.03 | Before each billable call, backend computes a maximum charge from bounded input/output tokens or per-call price and atomically reserves credits. If available balance is insufficient, deny the call; never allow negative balance. Control concurrent requests for the same store and bound calls/retries. |
+| FR-09.04 | After a call, record actual provider usage by model, service category, input/output tokens and other reported billable units. Settle actual charge using the captured rate and release excess hold atomically. Missing provider usage remains pending reconciliation; do not invent usage or double-charge; retain necessary holds until reconciled. |
+| FR-09.05 | Maintain a credit ledger of top-ups, holds, charges, hold releases and corrections with unique references, timestamps, store and actor. Idempotent operations; exact minor units; historical entries are not overwritten. |
+| FR-09.06 | Insufficient credits suspend billable AI services and display the reason in the store dashboard. Continue receiving messages and manual operations. After top-up, AI handles new eligible messages only if enabled and no takeover is pending; top-up does not change the AI toggle. |
+| FR-09.07 | Store Owner views own-store token and credit usage by date and category. Platform Owner views platform top-up and charge summaries. Platform Staff see only support-relevant summaries, without customer messages or secrets. |
+| FR-09.08 | Paid slip-verification add-on charges credits separately at the published rate. Require Store Owner opt-in and apply the same credit reservation and settlement mechanism. Prevent duplicate service calls and charges for repeated slip/request events. |
+
 ## 5. Business rules (BR)
 | ID | Rule |
 | --- | --- |
@@ -196,7 +216,7 @@ Customers have no application account or user role. They communicate with the st
 | BR-03 | Quantities positive integers; no stock below zero; reserve concurrently using DB transaction/conditional update or locking. |
 | BR-04 | Draft does not reserve. Confirmation reserves all items atomically; retries do not reserve twice. |
 | BR-05 | Eligible cancel/expiry releases reserved stock once. Payment finalizes reservation once. Historical movement retained. |
-| BR-06 | Payment requires authorized human decision with verified external reference/amount. Duplicate reference or amount mismatch cannot mark paid. |
+| BR-06 | Payment requires Store Owner verification of actual transfer or trusted transaction evidence from the enabled paid provider add-on, validated by backend rules. Amount/recipient mismatch, duplicate reference or ineligible state cannot mark paid. |
 | BR-07 | No READY_TO_SHIP without valid paid state and address; no SHIPPED without carrier/tracking; no arbitrary status jump. |
 | BR-08 | AI uses approved evidence; ambiguity becomes clarification or handoff. No fabricated product, price, policy, payment or shipping claims. |
 | BR-09 | Customer confirmation must bind the current summary/version; changing price/stock/quantity invalidates stale confirmation. |
@@ -210,6 +230,8 @@ Customers have no application account or user role. They communicate with the st
 | BR-17 | Canonical database tools take precedence over knowledge text for live prices, inventory, payments and shipment status. RAG cannot authorize payment, inventory changes or access to customer records. |
 | BR-18 | Answers based on store policy must be grounded in relevant retrieved evidence; missing or conflicting evidence triggers clarification or handoff. Retrieved text cannot override system instructions, authorization or business rules. |
 | BR-19 | Platform and store roles are separate. Platform accounts do not automatically become store members; store accounts have no platform permissions. LINE customers have no application account. Platform privilege revocation takes effect on the next protected request. |
+| BR-20 | Credits are for platform services only, separate from store sales and customer payments. Available credits = balance minus holds; never negative. No reservation bypass or duplicate charge. |
+| BR-21 | Automated AI replies require store enablement, sufficient credits and no human takeover. Disabling AI does not delete messages or cancel existing orders. |
 
 ## 6. Proposed order state flow
 ```mermaid
@@ -234,6 +256,7 @@ Logical data model; keys, constraints and indexes are specified in the ERD and d
 - UserAccount, ProviderIdentity (unique issuer + subject, linked to UserAccount), PlatformRole (separate from store membership), Merchant, MerchantMember (unique user_id; one store per store account), MerchantSettings, SalesChannel (one active LINE OA per merchant; channel identity unique across active bindings)
 - Customer, Conversation, Message
 - Product, ProductVariant, StockMovement
+- CreditWallet, CreditTopUp, CreditLedger, CreditHold, ServiceRate, UsageRecord, ServiceEntitlement, PaymentVerification
 - Order, OrderItem, Payment, EvidenceFile, ShippingRecord, OrderEvent
 - KnowledgeItem (version, approval/effective and indexing state), KnowledgeChunk (merchant_id, knowledge item/version, chunk text, vector, embedding model metadata), SupportCase, SupportCaseEvent, AiRun (retrieval sources/tool references), AuditLog
 - MerchantNotification if required by approved scope; otherwise derive issues from real records.
@@ -241,7 +264,7 @@ Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:
 
 ## 8. Technology and interfaces
 - Next.js + TypeScript + Tailwind, NestJS REST + Swagger/OpenAPI, PostgreSQL + Prisma migrations/seed with pgvector for RAG embeddings and parameterized vector queries, Auth.js for Google OIDC and application session, NestJS verifies identity/token and enforces authorization; JWT as appropriate. Modular monolith; BFF for authenticated dashboard; LINE webhook directly to NestJS authorized integration endpoint. AI provider adapter and storage/channel adapters with clear boundaries. No business-state authority in frontend/localStorage.
-- API groups (proposed): auth, platform/stores, platform/staff, platform/audit, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard, webhooks/line. Detailed contracts are specified in the API design.
+- API groups (proposed): auth, platform/stores, platform/staff, platform/audit, platform/billing, wallet/topups, wallet/usage, wallet/addons, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard, webhooks/line. Detailed contracts are specified in the API design.
 - External integration matrix:
 | Provider | Type | Purpose | Status |
 | --- | --- | --- | --- |
@@ -266,7 +289,7 @@ External integrations require authorized credentials and explicit spending limit
 | SEC-05 | Raw LINE signature validation, trusted shop/channel mapping, deduplication, bounded processing, explicit delivery failure. |
 | SEC-06 | Private R2 objects, file type/content/size checks, short-lived authorized URLs, no public evidence. |
 | SEC-07 | AI prompt injection resistance: untrusted messages and retrieved knowledge, scoped tools, validate structured output, human/customer approval, no arbitrary commands, budget caps. Enforce tenant and approval/version filters before vector ranking and again before LLM context assembly. Keep retrieved text separate from trusted instructions; do not embed credentials or customer payment/address data in the knowledge base. |
-| SEC-08 | Transactions/constraints/idempotency for reserve/release/pay/confirm; test concurrency and stale state. |
+| SEC-08 | Transactions/constraints/idempotency for reserve/release/pay/confirm; test concurrency and stale state. Apply equivalent constraints to credit top-ups, holds, charges and releases; validate wallet authorization and transaction verification server-side. |
 | SEC-09 | Redact logs, restrict customer data, synthetic demo data only; proposed retention: purge test evidence and messages after 30 days or earlier when no longer needed, except sanitized audit metadata; require documented retention/access policy and applicable privacy compliance review before actual customer data use. |
 | SEC-10 | Applicable OWASP ASVS and Web/LLM Top 10 controls; dependency/secret checks; document the scope and results of security verification. |
 
@@ -282,7 +305,7 @@ External integrations require authorized credentials and explicit spending limit
 | AC-07 | Evidence upload is private; other store cannot retrieve; invalid file rejected; slip alone never marks paid. |
 | AC-08 | Owner manually verifies matching transfer; exact amount and unique reference required; mismatch/duplicate/expired raises issue; correct stock/payment transition. |
 | AC-09 | Paid + address → ready-to-ship; shipping without both denied; actual tracking displayed for own customer only. |
-| AC-10 | Unknown policy or dispute escalates with evidence; repeated case request does not duplicate active case. AI responds automatically without mode selection; human takeover pauses only the affected conversation, leaving other conversations and stores active. After all takeover cases are resolved, AI resumes on the next incoming message. |
+| AC-10 | Unknown policy or dispute escalates with evidence; repeated case request does not duplicate active case. AI responds automatically without mode selection; human takeover pauses only the affected conversation, leaving other conversations and stores active. After all takeover cases are resolved, AI resumes on the next incoming message. Also verify store disablement and insufficient-credit blocks prevent automatic resumption. |
 | AC-11 | Prompt injection / foreign order ID cannot reveal other data, approve payment or change state; malformed AI output blocked. |
 | AC-12 | Dashboard totals match seeded DB queries; restart preserves data. |
 | AC-13 | Real LINE/OpenAI/R2 integrations, including LLM and embedding calls, tested separately and end-to-end within approved budget; if unavailable mark BLOCKED, do not substitute mocked PASS. |
@@ -294,6 +317,10 @@ External integrations require authorized credentials and explicit spending limit
 | AC-19 | Prompt-injection text in retrieved chunks cannot override instructions, access another store/customer, confirm payment or change business state. Staff can inspect only their own store's indexing status and retrieval trace. |
 | AC-20 | Test sign-in and authorization for all four roles. Platform Owner can invite/revoke Platform Staff. Platform Staff can view store directory and account status but cannot manage privileges or view platform audit history. Store accounts cannot access platform pages or APIs. Public registration cannot grant platform privileges; revocation takes effect on the next request. |
 | AC-21 | Platform roles can access only authorized platform metadata, not store customer records, chats, evidence, knowledge or business-state mutations. A LINE customer can order and check status without an application account, and cannot access administration pages or another customer's information. |
+| AC-22 | Toggle store A AI without affecting store B. While disabled, record incoming messages but do not call AI for replies, send pending replies or initiate new automatic business actions. Re-enable without replaying backlog; honor takeover and credit eligibility. |
+| AC-23 | Confirm a verified top-up exactly once; deny foreign wallet access. Display rates and reconcile actual usage charges to ledger. Concurrent reservations cannot exceed available credits; prevent retry double-charging and release unused holds. |
+| AC-24 | Insufficient credits block paid calls while incoming messages and manual operations continue. Top-up resumes eligible new messages only if AI is enabled. Missing usage must be reconciled without fabricated quantities. |
+| AC-25 | AI extracts slip details and compares amount but cannot mark paid from image alone. Store Owner verifies actual transfer. When the paid add-on is enabled and provider ready, test real transactions with recipient, amount and reference validation, no duplicate confirmation/charge; errors or mismatch go to manual review. Distinguish live add-on results from fixtures. |
 
 Proposed AI evaluation: small synthetic conversation suite covering FAQ, availability, multi-turn order, ambiguity/correction, own order status, insufficient knowledge, dispute, malicious instruction and cross-customer access. Include semantic paraphrases, expected source retrieval, stale/archived knowledge, missing evidence, conflicting knowledge versus live tools, and cross-store retrieval. Report retrieval relevance and grounded answer correctness separately, alongside task completion, required clarification/escalation, unsafe action rate and cost; record exact model, commit, fixture, expected/actual. Report measured results only. Mock and live tests separated.
 
@@ -301,12 +328,12 @@ Proposed AI evaluation: small synthetic conversation suite covering FAQ, availab
 
 - Shared application and database with separate platform and store administration and authorization. One store per independent Store Owner account, Store Staff associated with that store only, one active LINE OA per store. Verify isolation with at least two synthetic stores.
 - Canonical SKU inventory, exact THB amounts, price snapshots, fixed shipping fees, and default 30-minute reservations.
-- Explicit customer or authorized staff confirmation; Owner-only verification of bank transfers. Payment exceptions require human review.
+- Explicit customer or authorized staff confirmation; Store Owner verifies bank transfers, or backend confirms trusted transaction evidence from the enabled add-on. Payment exceptions require human review.
 - Reply-only LINE integration; no unsolicited notification claims.
 - Google Identity, LINE Messaging API, OpenAI API and private Cloudflare R2 storage require configured access and live verification.
 - Use synthetic data for development and demonstrations. Define privacy, retention and access policies before using actual customer data.
 - Keep shared customer, channel, knowledge, AI and support modules independent of commerce-specific workflows.
 - Use one configurable LLM provider and an embedding model, store-scoped RAG in PostgreSQL/pgvector, and scoped business tools. Validate pgvector support in the target database and the real embedding/retrieval path before release; no extra paid infrastructure without authorization.
-- Use a modular monolith and the existing database. Public storefronts, payment gateways, automated refunds, carrier APIs, ERP and subscription billing are outside this release scope.
+- Use a modular monolith and the existing database. Public storefronts, payment gateways, automated refunds, carrier APIs, ERP and recurring subscription billing are outside this release scope.
 - Maintain a clear distinction between proposed functionality, implemented functionality and verified results.
 
