@@ -27,7 +27,7 @@ Status: Proposed MVP requirements; implementation and verification pending.
 ## 2. Phase 1 scope
 
 ### 2.1 Phase 1 Must
-- Staff/Owner signup, sign-in by email/password or Google Login (OpenID Connect), logout and authorization; store isolation; Owner manages staff and store policies.
+- Multi-tenant application with one store per independent Owner account; email/password or Google Login (OpenID Connect), logout, per-store Owner/Staff authorization and strict data isolation. An invited Staff account belongs to the inviting store only. No multi-store ownership or store switching in Phase 1.
 - Product catalog, SKU/variants, prices, available/reserved stock and stock adjustments.
 - LINE OA inbound chat/reply and unified internal inbox; admin can create an order manually.
 - Real AI customer support: interpret Thai messages, answer from approved knowledge and scoped tools, clarify missing information, suggest structured orders, ask customer confirmation; escalate uncertain cases.
@@ -51,6 +51,9 @@ Service appointments, queue management, calendar/resource scheduling, Facebook/T
 - Reuse account/store permissions, channel identity, inbox, AI knowledge/tools, handoff and audit. Keep product order/inventory logic separate from future service booking/queue logic. No generic workflow engine, future database tables or booking UI required in Phase 1.
 
 ## 3. Roles and permissions
+
+Each independently registered Owner has exactly one store (Merchant). Staff accounts join that store by invitation rather than creating another store. Each onboarded application account is associated with only one store; pending onboarding has no business-data access. Roles are scoped to the associated store. LINE customers are separate channel identities, not dashboard users. Multiple stores use the same application and database, with isolated business data and settings.
+
 | Action | Owner | Staff | Customer |
 | --- | --- | --- | --- |
 | Store settings/staff management | yes | no | no |
@@ -68,11 +71,12 @@ Every protected request must check session, current membership, role and target 
 ### 4.1 Account and store (FR-01)
 | ID | Requirement |
 | --- | --- |
-| FR-01.01 | Owner registers with email/password, creates a store, signs in/out; passwords are securely hashed. Staff invited/assigned by Owner; no self-promotion. Use expiring single-use invitation accepted by the intended authenticated account; no automatic account linking. |
+| FR-01.01 | Owner registers with email/password or Google and completes onboarding to create exactly one store and Owner membership atomically. Returning users enter their own store; repeated onboarding cannot create a second store. Passwords are securely hashed. Staff join an existing store through an expiring single-use invitation accepted by the intended authenticated account; no self-promotion, second store membership or automatic account linking. |
 | FR-01.02 | Server validates session/JWT; protect routes and APIs. |
 | FR-01.03 | Owner adds/revokes store staff, updates store settings and public sales/payment/shipping policies. Revocation takes effect on subsequent protected requests. |
-| FR-01.04 | Persist tenant/merchant identity and membership; scope all data. Initial demo may bind one authorized LINE OA to one store; do not pretend multi-OA onboarding works. |
+| FR-01.04 | Support multiple independent stores in the same application. Derive the store context from the authenticated account's active membership on the server; do not trust client-supplied store IDs. Each store has its own settings, staff, customers, products, inventory, orders, payment information, evidence, conversations, knowledge, AI context, cases and reports. An unbound or revoked account cannot access store data. |
 | FR-01.05 | Owner and Staff can register/sign in with Google via OpenID Connect as an alternative to email/password. Validate the Google identity server-side, map the stable issuer/subject to a local UserAccount, and issue the same application session. Google sign-in does not grant store membership, Owner privileges in an existing store, or bypass invitations. Do not automatically merge accounts solely by matching email. Explicit authenticated linking or a separate account-recovery flow is required for an existing account. Logout terminates the application session. |
+| FR-01.06 | Each store Owner can configure and disconnect the store's own LINE OA. Phase 1 supports one active LINE OA per store, not one shared OA for the entire application. A channel cannot be actively bound to two stores. Validate incoming webhook signatures with the bound channel secret before processing and send replies with the corresponding credential. Protect channel credentials server-side with encrypted storage or a server-side secret reference; never expose credentials to the browser or AI. |
 
 ### 4.2 Products and inventory (FR-02)
 | ID | Requirement |
@@ -141,7 +145,7 @@ Every protected request must check session, current membership, role and target 
 ## 5. Business rules (BR)
 | ID | Rule |
 | --- | --- |
-| BR-01 | All customer/order/product/payment/support data belongs to one store; all relationships must preserve store scope. |
+| BR-01 | Each Owner account owns exactly one store after onboarding; each onboarded account belongs to exactly one store. Enforce unique Owner-to-store and user-to-membership relationships at database level and create the store and membership atomically. Staff cannot create or join another store while associated with their existing store. All business records belong to exactly one store; relationships, business identifiers, queries and aggregates must preserve store scope through tenant-aware foreign keys or equivalent database constraints. No cross-store merging or implicit access by matching customer identities. |
 | BR-02 | Order total = sum of item quantities × stored unit prices plus only explicitly configured charges; money uses exact decimal/integer minor units, not float. |
 | BR-03 | Quantities positive integers; no stock below zero; reserve concurrently using DB transaction/conditional update or locking. |
 | BR-04 | Draft does not reserve. Confirmation reserves all items atomically; retries do not reserve twice. |
@@ -177,7 +181,7 @@ ISSUE is a review flag derived from unresolved SupportCase/payment exception rec
 
 ## 7. Logical data requirements (not final ERD)
 Logical data model; keys, constraints and indexes are specified in the ERD and database design.
-- UserAccount, ProviderIdentity (unique issuer + subject, linked to UserAccount), Merchant, MerchantMember, MerchantSettings, SalesChannel
+- UserAccount, ProviderIdentity (unique issuer + subject, linked to UserAccount), Merchant, MerchantMember (unique user_id; one store per account), MerchantSettings, SalesChannel (one active LINE OA per merchant; channel identity unique across active bindings)
 - Customer, Conversation, Message
 - Product, ProductVariant, StockMovement
 - Order, OrderItem, Payment, EvidenceFile, ShippingRecord, OrderEvent
@@ -206,7 +210,7 @@ External integrations require authorized credentials and explicit spending limit
 | NFR-04 | Maintainable readable TypeScript, Ponytail/KISS, module boundaries, minimal dependencies, formatter/lint/typecheck/build. |
 | NFR-05 | Document API contracts, setup/env, deployment, data flow, tests, limitations. |
 | SEC-01 | Secure password hashing, signed expiring session/JWT, protected routes, deny by default, rate limit auth and AI; no shared demo password as actual auth. For Google OIDC use a maintained library, validated state/nonce and PKCE as applicable, strict callback URLs, server-side ID-token signature/issuer/audience/expiry checks, verified email when relied upon, stable issuer/subject identity, minimal scopes, and no automatic account linking by email. Never expose OAuth secrets or tokens to AI, browser logs or public session payloads. |
-| SEC-02 | Server-side role and store/customer resource authorization; prevent IDOR/BOLA, privilege escalation and cross-store reads/writes/attachments. |
+| SEC-02 | Derive merchant_id from the authenticated active membership or verified LINE channel binding. Enforce store/customer resource authorization on every protected read/write, search, aggregate, file access and AI tool call. Prevent IDOR/BOLA, privilege escalation, cross-store cache/history reuse and cross-store attachments. Never authorize by a resource ID, client-supplied merchant_id or model output alone. |
 | SEC-03 | DTO/schema validation, parameterized ORM, safe errors, XSS/CSRF/CORS/security headers as applicable, input size limits. |
 | SEC-04 | Secrets only server env; no key/token/PII in repo/client/logs; .env.example blank values; HTTPS when hosted. |
 | SEC-05 | Raw LINE signature validation, trusted shop/channel mapping, deduplication, bounded processing, explicit delivery failure. |
@@ -234,12 +238,13 @@ External integrations require authorized credentials and explicit spending limit
 | AC-13 | Real LINE/OpenAI/R2 integrations tested separately and end-to-end within approved budget; if unavailable mark BLOCKED, do not substitute mocked PASS. |
 | AC-14 | Clean install, migration, seed, lint/typecheck/build, unit/integration/E2E, authorization, concurrent stock, security and responsive tests; hosted smoke test and Swagger. |
 | AC-15 | Technical documentation describes the API-to-service-to-database data flow, authorization boundaries, reproducible verification steps and known limitations. |
+| AC-16 | Two independent Owners register and onboard into separate stores A and B. Both stores may use the same SKU and have distinct inventory, customers, orders, policies and reports. Duplicate/concurrent onboarding cannot create a second store for the same Owner. An invited Staff account can access only its assigned store and cannot create or join another. Attempts to access or mutate foreign records via API IDs, AI tools, file URLs, search or analytics are denied without leaking data. Verify isolated LINE routing using distinct channel fixtures and authorized live channels where available; distinguish fixture evidence from live verification. |
 
 Proposed AI evaluation: small synthetic conversation suite covering FAQ, availability, multi-turn order, ambiguity/correction, own order status, insufficient knowledge, dispute, malicious instruction and cross-customer access. Report task completion, factual correctness, required clarification/escalation, unsafe action rate and cost; record exact model, commit, fixture, expected/actual. Report measured results only. Mock and live tests separated.
 
 ## 11. Technical design constraints
 
-- One configured LINE OA per store for the initial integration. Verify isolation with two synthetic stores.
+- Shared application and database; one store per independent Owner account, Staff associated with that store only, one active LINE OA per store. No store switcher. Verify full isolation with at least two synthetic stores.
 - Canonical SKU inventory, exact THB amounts, price snapshots, fixed shipping fees, and default 30-minute reservations.
 - Explicit customer or authorized staff confirmation; Owner-only verification of bank transfers. Payment exceptions require human review.
 - Reply-only LINE integration; no unsolicited notification claims.

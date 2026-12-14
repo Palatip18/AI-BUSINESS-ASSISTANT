@@ -10,7 +10,7 @@ AI interprets natural-language messages, retrieves approved business information
 
 ## Phase 1
 
-- Email/password and Google sign-in; Owner and Staff permissions.
+- Multi-tenant store accounts: one store per Owner, invited Staff, email/password and Google sign-in, strict store isolation.
 - Product catalog, SKU inventory and order management.
 - LINE OA messaging, AI customer support, knowledge base and human handoff.
 - Private payment evidence, manual payment verification and shipping.
