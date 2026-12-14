@@ -19,15 +19,15 @@ Status: Proposed MVP requirements; implementation and verification pending.
 - AI ช่วยตีความบทสนทนาและสั่งงานผ่านเครื่องมือที่จำกัดสิทธิ์ โดย Backend เป็นผู้คำนวณราคา ตรวจสต็อก และควบคุมการเปลี่ยนสถานะ
 - พนักงานตรวจสอบคำสั่งซื้อ หลักฐานการชำระเงิน เคสที่ AI ทำไม่ได้ และจัดส่งจากหน้าจอเดียว
 - เก็บข้อมูลและประวัติใน PostgreSQL อย่างถูกต้องและตรวจสอบย้อนหลังได้
-- ประเมินจากการทดสอบจริง ไม่อ้างอัตราประหยัดเวลา ยอดขาย หรือ automation rate ก่อนมีข้อมูล
+- ประเมินคุณภาพการทำงานและผลลัพธ์ทางธุรกิจจากข้อมูลการทดสอบที่ตรวจสอบได้
 
 ### 1.4 Stakeholders
 เจ้าของร้าน (Owner), พนักงาน (Staff), ลูกค้า LINE OA (Customer)
 
-## 2. Phase 1 scope
+## 2. Product scope and roadmap
 
-### 2.1 Phase 1 Must
-- Multi-tenant application with one store per independent Owner account; email/password or Google Login (OpenID Connect), logout, per-store Owner/Staff authorization and strict data isolation. An invited Staff account belongs to the inviting store only. No multi-store ownership or store switching in Phase 1.
+### 2.1 Phase 1 — Core features (Must)
+- Multi-tenant application with one store per independent Owner account; email/password or Google Login (OpenID Connect), logout, per-store Owner/Staff authorization and strict data isolation. An invited Staff account belongs to the inviting store only. Phase 1 uses a single-store workspace per account.
 - Product catalog, SKU/variants, prices, available/reserved stock and stock adjustments.
 - LINE OA inbound chat/reply and unified internal inbox; admin can create an order manually.
 - Real AI customer support: interpret Thai messages, answer from approved knowledge and scoped tools, clarify missing information, suggest structured orders, ask customer confirmation; escalate uncertain cases.
@@ -37,18 +37,27 @@ Status: Proposed MVP requirements; implementation and verification pending.
 - Three distinct external service types selected for Phase 1: LINE Messaging API (communication), OpenAI API (AI), Cloudflare R2 (private evidence storage). Verify availability, access and authorized usage budget before live calls.
 - Real API, DB, responsive UI, Swagger, tests, README, deploy/smoke verification.
 
-### 2.2 Should (only after Must)
+### 2.2 Phase 1 — Additional features (Should)
 - English chat, product image management, configurable low-stock alerts, canned staff replies, richer analytics.
 - Optional external bank-slip verification, only with approved provider, budget and real verification evidence; not a prerequisite for manual verification.
 
-### 2.3 Out of scope for Phase 1
-Service appointments, queue management, calendar/resource scheduling, Facebook/TikTok/Instagram integrations, live-comment automation, public ecommerce storefront, online checkout/payment gateway, autonomous money movement/refunds, automatic bank verification without provider, shipping carrier APIs, accounting/ERP, subscription billing, full RAG/vector infrastructure, autonomous agents, source code testing, microservices/queues. No claim of production SaaS readiness.
+### 2.3 Future target features (Product Roadmap)
 
-### 2.4 Future product extensions (not Phase 1 requirements)
+ฟีเจอร์เป้าหมายในอนาคตสำหรับขยายความสามารถของผลิตภัณฑ์ โดยแยกจากรายการส่งมอบ Phase 1:
 
-- Commerce: verified payment provider, scheduled daily operational report, additional channel adapters and live-commerce intake; verified customer identity linkage across channels.
-- Service businesses (e.g. salon, repair shop, car wash): service catalog and duration, staff/resource availability, appointments and walk-in queues, booking/rescheduling/cancellation, check-in and queue status, reminders where authorized. AI checks availability and asks for missing details; Backend validates and commits reservations atomically, prevents overlapping capacity and duplicate bookings. Customers see only their own records. 
-- Reuse account/store permissions, channel identity, inbox, AI knowledge/tools, handoff and audit. Keep product order/inventory logic separate from future service booking/queue logic. No generic workflow engine, future database tables or booking UI required in Phase 1.
+| Feature | Target capability |
+| --- | --- |
+| Service Booking & Queue Management | รองรับร้านค้าที่ให้บริการแบบนัดหมายหรือเข้าคิว เช่น ร้านเสริมสวย ร้านซ่อม และคาร์แคร์ จัดการรายการบริการ ระยะเวลา ตารางพนักงานและทรัพยากร การจอง เลื่อนนัด ยกเลิก เช็กอิน และสถานะคิว โดย Backend ตรวจสอบเวลาว่างและป้องกันการจองซ้ำ |
+| Omnichannel Integration | เพิ่มช่องทางสื่อสารและขายสินค้าผ่าน Facebook, TikTok และ Instagram ตามสิทธิ์การเชื่อมต่อของแต่ละแพลตฟอร์ม |
+| Live Commerce | รับคำสั่งซื้อจากการไลฟ์ขายสินค้า รวบรวมรายการสั่งซื้อ และเชื่อมโยงตัวตนลูกค้าข้ามช่องทางด้วยข้อมูลที่ยืนยันได้ |
+| Automated Payment Verification | ตรวจสอบการชำระเงินผ่านผู้ให้บริการที่ได้รับอนุญาตและรองรับการจัดการข้อยกเว้น |
+| Automated Daily Reporting | สรุปรายงานยอดขาย รายการสินค้าพร้อมจัดส่ง และงานที่ต้องดำเนินการตามเวลาที่กำหนด |
+
+แนวทางการต่อยอด: ใช้ระบบบัญชีผู้ใช้ สิทธิ์ร้านค้า ข้อมูลลูกค้า ช่องทางสนทนา Knowledge Base, AI Tools, Support Case และ Audit Trail ร่วมกัน โดยแยก Business Logic สำหรับการขายสินค้าออกจากการจองและจัดการคิว
+
+### 2.4 Phase 1 scope boundaries
+
+Phase 1 focuses on the commerce and LINE OA workflow. Public storefronts, online checkout/payment gateways, autonomous money movement/refunds, unverified bank automation, shipping carrier APIs, accounting/ERP, subscription billing, full RAG/vector infrastructure, autonomous agents, source code testing, microservices and infrastructure queues are outside this release scope. Delivery and release readiness are evaluated against the acceptance criteria in Section 10.
 
 ## 3. Roles and permissions
 
@@ -187,7 +196,7 @@ Logical data model; keys, constraints and indexes are specified in the ERD and d
 - Order, OrderItem, Payment, EvidenceFile, ShippingRecord, OrderEvent
 - KnowledgeItem, SupportCase, SupportCaseEvent, AiRun, AuditLog
 - MerchantNotification if required by approved scope; otherwise derive issues from real records.
-Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:N scoped domain records; Customer 1:N orders/conversations; Order 1:N items/payment attempts/events; support case links only same-store resources. Preserve FK, uniqueness, status checks, tenant-aware constraints and useful indexes. No final count until ERD review.
+Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:N scoped domain records; Customer 1:N orders/conversations; Order 1:N items/payment attempts/events; support case links only same-store resources. Preserve FK, uniqueness, status checks, tenant-aware constraints and useful indexes. The ERD specifies the final entity structure.
 
 ## 8. Technology and interfaces
 - Next.js + TypeScript + Tailwind, NestJS REST + Swagger/OpenAPI, PostgreSQL + Prisma migrations/seed, Auth.js for Google OIDC and application session, NestJS verifies identity/token and enforces authorization; JWT as appropriate. Modular monolith; BFF for authenticated dashboard; LINE webhook directly to NestJS authorized integration endpoint. AI provider adapter and storage/channel adapters with clear boundaries. No business-state authority in frontend/localStorage.
@@ -217,8 +226,8 @@ External integrations require authorized credentials and explicit spending limit
 | SEC-06 | Private R2 objects, file type/content/size checks, short-lived authorized URLs, no public evidence. |
 | SEC-07 | AI prompt injection resistance: untrusted message/KB data, scoped tools, validate structured output, human/customer approval, no arbitrary commands, budget caps. |
 | SEC-08 | Transactions/constraints/idempotency for reserve/release/pay/confirm; test concurrency and stale state. |
-| SEC-09 | Redact logs, restrict customer data, synthetic demo data only; proposed retention: purge test evidence and messages after 30 days or earlier when no longer needed, except sanitized audit metadata; require documented retention/access policy before actual customer data use; no unsupported PDPA-compliance claim. |
-| SEC-10 | Applicable OWASP ASVS and Web/LLM Top 10 controls; dependency/secret checks; no claim of certification. |
+| SEC-09 | Redact logs, restrict customer data, synthetic demo data only; proposed retention: purge test evidence and messages after 30 days or earlier when no longer needed, except sanitized audit metadata; require documented retention/access policy and applicable privacy compliance review before actual customer data use. |
+| SEC-10 | Applicable OWASP ASVS and Web/LLM Top 10 controls; dependency/secret checks; document the scope and results of security verification. |
 
 ## 10. Acceptance criteria and verification
 | ID | Scenario / expected result |

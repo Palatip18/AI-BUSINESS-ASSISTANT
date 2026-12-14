@@ -16,6 +16,16 @@ AI interprets natural-language messages, retrieves approved business information
 - Private payment evidence, manual payment verification and shipping.
 - Operational dashboard and audit trail.
 
+## Future Target Features
+
+- Service booking and queue management for appointment-based and walk-in businesses.
+- Omnichannel integration with Facebook, TikTok and Instagram, subject to platform access.
+- Live-commerce order intake and verified cross-channel customer identity linkage.
+- Automated payment verification through an authorized provider.
+- Scheduled daily operational reports and fulfillment summaries.
+
+See the SRS product roadmap for details. These are future development targets separate from Phase 1.
+
 ## Technology
 
 Next.js, NestJS, TypeScript, Tailwind CSS, PostgreSQL, Prisma, Swagger, Google Identity (OIDC), LINE Messaging API, OpenAI API and Cloudflare R2.
