@@ -39,6 +39,7 @@ Store customers contact the store through LINE OA to ask about products, place o
 - Order lifecycle: confirmation, atomic stock reservation, expiry/cancel release, payment evidence and manual verification, shipping details, ready-to-ship, shipment and completion.
 - Customer profiles tied to verified channel identity; conversation history; support cases and manual replies subject to available channel permissions.
 - Dashboard from actual DB (orders, verified sales, outstanding, stock, open cases); audit trail.
+- Automated AI daily reports at store-configured times: verified sales, items and orders awaiting shipment, and outstanding work, with a detailed picking list.
 - External integrations: LINE Messaging API (communication), OpenAI API (LLM and embeddings), Cloudflare R2 (private evidence and knowledge document storage) and Google Identity (authentication). Verify availability, access and authorized usage budget before live calls.
 - Real API, DB, responsive UI, Swagger, tests, README, deploy/smoke verification.
 
@@ -62,7 +63,6 @@ Future development targets that extend the product beyond Phase 1:
 | Live Commerce | Receive live-commerce orders, consolidate items and link customer identities across channels using verified information. |
 | Real-money Credit Top-ups | Connect payment channels, verify actual transactions and automatically credit the wallet. |
 | Extended Knowledge Import | Import content from authorized URLs and extract text from scanned documents with OCR for review before knowledge-base updates. |
-| Automated Daily Reporting | Generate scheduled sales, fulfillment and outstanding-work summaries. |
 | Online Storefront and AI Live Chat | Display products, accept orders and let customers chat with AI on the store website, with conversation history retained in the store's system. |
 
 Extension approach: share account, store authorization, customer, messaging, knowledge base, AI tools, support cases and audit modules. Separate commerce business logic from booking and queue workflows.
@@ -108,7 +108,8 @@ The administration interface exposes only store and account metadata needed for 
 | Top up credits, view balance/charges, enable paid add-ons | Yes | No |
 | Shipping and support cases | Yes | Yes |
 | Manage and approve knowledge | Yes | Read and test retrieval |
-| Operational dashboard | Yes | Yes |
+| Operational dashboard and reports | Yes | Yes |
+| Configure daily report schedule | Yes | No |
 | Store security audit history | Yes | No |
 
 Store permissions apply only to the assigned store. Each Store Owner owns one store; invited Store Staff belong to one store. Platform accounts are separate from store membership. The backend checks identity, role, account status and resource scope before granting access.
@@ -194,12 +195,16 @@ Customers have no application account or user role. They communicate with the st
 | FR-07.03 | Human replies use only valid LINE reply mechanisms for the currently permitted event, or documented manual OA handling. If channel cannot deliver, mark unsent/manual follow-up required. |
 | FR-07.04 | Preserve support history and distinguish AI output from human actions. |
 
-### 4.8 Dashboard (FR-08)
+### 4.8 Dashboard and automated reporting (FR-08)
 | ID | Requirement |
 | --- | --- |
 | FR-08.01 | Display real DB aggregates scoped to store/date: verified sales, unpaid amount, order status counts, reserved stock, open cases. |
 | FR-08.02 | Link metrics to filtered detail and show empty/loading/error states; no fictional metrics in normal runtime. |
 | FR-08.03 | Display audit events and operational issues according to permission; no credentials/PII in analytics. |
+| FR-08.04 | Store Owner configures daily report time and enables/disables scheduling. Generate reports using the store's business date/time zone (default Asia/Bangkok) and verified tenant data: payments confirmed that day, paid order/item counts, unpaid amount, shipped count and outstanding work. Record interval and cutoff timestamp. Separate merchandise sales and shipping fees; exclude platform credits and unverified payments. |
+| FR-08.05 | Fulfillment report includes all orders in READY_TO_SHIP at cutoff, including prior-day backlog. Aggregate product/SKU picking and packing quantities; link individual orders and authorized shipping details. Separate unpaid, missing-address and exception orders from the ready-to-ship list. Exclude addresses/PII from AI narrative and never mutate order state through reporting. |
+| FR-08.06 | Backend calculates canonical metrics and fulfillment lists before AI creates a readable narrative from authorized aggregates. Validate key numbers against computed results; do not fabricate figures or items. Persist report interval, cutoff, source references and status. Display reports and history in the store dashboard; authorized Owner/Staff can view or request an updated report. |
+| FR-08.07 | Use a working scheduler in the target deployment environment. Deduplicate report generation and charges for the same store/date/scheduled run. Record failures and support retry or on-demand report generation. AI summaries use credit reservation and actual-usage billing. When AI is disabled or credits are insufficient, display the database-derived numerical report and fulfillment list without an AI call; clearly show summary status. |
 
 ### 4.9 Credits and service billing (FR-09)
 | ID | Requirement |
@@ -263,13 +268,14 @@ Logical data model; keys, constraints and indexes are specified in the ERD and d
 - Product, ProductVariant, StockMovement
 - CreditWallet, CreditTopUp, CreditLedger, CreditHold, ServiceRate, UsageRecord, ServiceEntitlement, PaymentVerification
 - Order, OrderItem, Payment, EvidenceFile, ShippingRecord, OrderEvent
+- ReportSchedule, StoreReport (merchant, business date, schedule slot, cutoff, metrics, fulfillment snapshot and AI summary status)
 - KnowledgeDocument (merchant_id, private object reference, file type, filename, version, extraction status), KnowledgeItem (source, version, approval/effective and indexing state), KnowledgeChunk (merchant_id, knowledge item/version, chunk text, vector, embedding model metadata), SupportCase, SupportCaseEvent, AiRun (retrieval sources/tool references), AuditLog
 - MerchantNotification if required by approved scope; otherwise derive issues from real records.
 Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:N scoped domain records; Customer 1:N orders/conversations; Order 1:N items/payment attempts/events; support case links only same-store resources. Preserve FK, uniqueness, status checks, tenant-aware constraints and useful indexes. The ERD specifies the final entity structure.
 
 ## 8. Technology and interfaces
 - Next.js + TypeScript + Tailwind, NestJS REST + Swagger/OpenAPI, PostgreSQL + Prisma migrations/seed with pgvector for RAG embeddings and parameterized vector queries, Auth.js for Google OIDC and application session, NestJS verifies identity/token and enforces authorization; JWT as appropriate. Modular monolith; BFF for authenticated dashboard; LINE webhook directly to NestJS authorized integration endpoint. AI provider adapter and storage/channel adapters with clear boundaries. No business-state authority in frontend/localStorage.
-- API groups (proposed): auth, platform/stores, platform/staff, platform/audit, platform/billing, wallet/topups, wallet/usage, wallet/addons, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard, webhooks/line. Detailed contracts are specified in the API design.
+- API groups (proposed): auth, platform/stores, platform/staff, platform/audit, platform/billing, wallet/topups, wallet/usage, wallet/addons, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard, reports, webhooks/line. Detailed contracts are specified in the API design.
 - External integration matrix:
 | Provider | Type | Purpose | Status |
 | --- | --- | --- | --- |
@@ -327,6 +333,7 @@ External integrations require authorized credentials and explicit spending limit
 | AC-24 | Insufficient credits block paid calls while incoming messages and manual operations continue. Top-up resumes eligible new messages only if AI is enabled. Missing usage must be reconciled without fabricated quantities. |
 | AC-25 | AI extracts slip details and compares amount but cannot mark paid from image alone. Store Owner verifies actual transfer. When the paid add-on is enabled and provider ready, test real transactions with recipient, amount and reference validation, no duplicate confirmation/charge; errors or mismatch go to manual review. Distinguish live add-on results from fixtures. |
 | AC-26 | Test manual knowledge forms and text-based PDF, DOCX and TXT imports. Verify extraction and source references; embeddings and retrieval require approval. Test unsupported/corrupt files, image-only scans, cross-tenant document access and document version updates. Failed or unapproved imports must not be retrievable. |
+| AC-27 | Configure independent report schedules for stores A and B. Verify actual scheduled and on-demand runs, confirmed daily payment totals against DB, exclusion of unverified payments and platform credits, prior-day shipping backlog and correct SKU totals, separate non-ready orders, cross-store access denial, and no duplicate reports or charges on repeated jobs. If AI is disabled, credits insufficient or summary fails, canonical figures and fulfillment list remain available without falsely marking AI summary successful. |
 
 Proposed AI evaluation: small synthetic conversation suite covering FAQ, availability, multi-turn order, ambiguity/correction, own order status, insufficient knowledge, dispute, malicious instruction and cross-customer access. Include semantic paraphrases, expected source retrieval, stale/archived knowledge, missing evidence, conflicting knowledge versus live tools, and cross-store retrieval. Report retrieval relevance and grounded answer correctness separately, alongside task completion, required clarification/escalation, unsafe action rate and cost; record exact model, commit, fixture, expected/actual. Report measured results only. Mock and live tests separated.
 
