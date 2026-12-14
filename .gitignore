@@ -49,3 +49,6 @@ temp/
 uploads/
 .DS_Store
 Thumbs.db
+
+# Local-only files
+/.internal/

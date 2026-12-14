@@ -1,15 +1,13 @@
 # Software Requirements Specification (SRS)
 ## AI Business Assistant — AI-Powered Customer Service and Back-Office Management System
 
-Version: 1.0 (SUBMISSION CANDIDATE — awaiting TA acceptance)  
-Date: 14 December 2026 / 14 ธันวาคม 2569  
-Target: DevNest Personal Project — final exam 28 December 2026  
-Status: Requirements baseline prepared under Owner's delegated design authority. Not yet accepted by TA; not implemented. Target repository: Palatip18/AI-BUSINESS-ASSISTANT (new, not created as of preparation).
+Version: 1.0  
+Status: Proposed MVP requirements; implementation and verification pending.
 
 ## 1. Introduction
 
 ### 1.1 Purpose
-ระบบบริหารคำสั่งซื้อและบริการลูกค้าสำหรับร้านค้าออนไลน์ไทยที่ขายสินค้าผ่านแชท โดยนำ OrderFlow Admin OS และ AI Customer Support มารวมเป็นแอปเดียว ลดการตอบคำถามซ้ำ การจดออเดอร์ผิด การขายเกินสต็อก และการสลับหน้าจอของแอดมิน
+ระบบบริหารคำสั่งซื้อและบริการลูกค้าสำหรับร้านค้าออนไลน์ไทยที่ขายสินค้าผ่านแชท โดยรวมระบบบริหารคำสั่งซื้อและบริการลูกค้าด้วย AI ไว้ในแอปพลิเคชันเดียว ลดการตอบคำถามซ้ำ การจดออเดอร์ผิด การขายเกินสต็อก และการสลับหน้าจอของแอดมิน
 
 ### 1.2 Product positioning and business problem
 วิสัยทัศน์ผลิตภัณฑ์: ผู้ช่วย AI ที่ดูแลลูกค้าและดำเนินงานหลังบ้านให้ธุรกิจทั้งประเภทขายสินค้าและให้บริการ โดยใช้ข้อมูลธุรกิจที่ตรวจสอบได้และกฎที่ควบคุมโดย Backend สำหรับ Phase 1 ให้พิสูจน์กระบวนการขายสินค้าออนไลน์ผ่าน LINE OA ก่อน ไม่อ้างว่ารองรับธุรกิจบริการแล้ว
@@ -21,24 +19,14 @@ Status: Requirements baseline prepared under Owner's delegated design authority.
 - AI ช่วยตีความบทสนทนาและสั่งงานผ่านเครื่องมือที่จำกัดสิทธิ์ โดย Backend เป็นผู้คำนวณราคา ตรวจสต็อก และควบคุมการเปลี่ยนสถานะ
 - พนักงานตรวจสอบคำสั่งซื้อ หลักฐานการชำระเงิน เคสที่ AI ทำไม่ได้ และจัดส่งจากหน้าจอเดียว
 - เก็บข้อมูลและประวัติใน PostgreSQL อย่างถูกต้องและตรวจสอบย้อนหลังได้
-- เจ้าของโครงการสามารถอ่าน ตรวจสอบ Debug และอธิบายโค้ดที่ AI ช่วยพัฒนาได้
 - ประเมินจากการทดสอบจริง ไม่อ้างอัตราประหยัดเวลา ยอดขาย หรือ automation rate ก่อนมีข้อมูล
 
 ### 1.4 Stakeholders
-เจ้าของร้าน (Owner), พนักงาน (Staff), ลูกค้า LINE OA (Customer), ผู้ประเมิน DevNest (TA/Instructor)
+เจ้าของร้าน (Owner), พนักงาน (Staff), ลูกค้า LINE OA (Customer)
 
-### 1.5 Baseline / reuse
-| Source | สิ่งที่มีตามหลักฐานเดิม | งานที่ต้องทำ |
-| --- | --- | --- |
-| OrderFlow Admin OS (main d152534) | Next.js UI, order lifecycle simulator, SKU/variant rules, mock dashboard, LINE webhook/reply-only alpha, SQL draft | ย้าย business logic ไป NestJS; PostgreSQL/Prisma persistence; auth; remove mock from real flow; fix merchant scoping |
-| AI Customer Support (repo ai-customer-support, verified app b26d761) | AI tool calling, clarification-first, knowledge search, server-owned context, handoff, known prototype defects; fictional gaming data | reuse principles and suitable original code after review; replace gaming domain with store records; real merchant authorization; durable conversations and cases |
-| DevNest Expense Tracker AI | learning reference for Next.js/NestJS/BFF, auth, validation and human approval | study patterns only; do not copy unlicensed code |
+## 2. Phase 1 scope
 
-Old test counts are evidence of the old projects only, not results for this integrated system. No reuse of real employer/customer data.
-
-## 2. Phase 1 scope — submission candidate
-
-### 2.1 Phase 1 Must (graduation MVP)
+### 2.1 Phase 1 Must
 - Staff/Owner signup, sign-in by email/password or Google Login (OpenID Connect), logout and authorization; store isolation; Owner manages staff and store policies.
 - Product catalog, SKU/variants, prices, available/reserved stock and stock adjustments.
 - LINE OA inbound chat/reply and unified internal inbox; admin can create an order manually.
@@ -46,7 +34,7 @@ Old test counts are evidence of the old projects only, not results for this inte
 - Order lifecycle: confirmation, atomic stock reservation, expiry/cancel release, payment evidence and manual verification, shipping details, ready-to-ship, shipment and completion.
 - Customer profiles tied to verified channel identity; conversation history; support cases and manual replies subject to available channel permissions.
 - Dashboard from actual DB (orders, verified sales, outstanding, stock, open cases); audit trail.
-- Three distinct external service types selected for Phase 1: LINE Messaging API (communication), OpenAI API (AI), Cloudflare R2 (private evidence storage). Verify availability, course eligibility and approved usage budget before live calls.
+- Three distinct external service types selected for Phase 1: LINE Messaging API (communication), OpenAI API (AI), Cloudflare R2 (private evidence storage). Verify availability, access and authorized usage budget before live calls.
 - Real API, DB, responsive UI, Swagger, tests, README, deploy/smoke verification.
 
 ### 2.2 Should (only after Must)
@@ -185,29 +173,29 @@ stateDiagram-v2
     READY_TO_SHIP --> SHIPPED: tracking recorded
     SHIPPED --> COMPLETED: authorized completion
 ```
-ISSUE is a review flag derived from unresolved SupportCase/payment exception records, not a lifecycle state that overwrites payment/stock state. Address may be collected before payment; READY_TO_SHIP only after both conditions. Paid cancellations/refunds go to manual case outside automated refund scope. When a validated address already exists, verified payment may transition directly to READY_TO_SHIP atomically; otherwise PAID_WAITING_ADDRESS. Never reserve or release twice. Detailed transition table follows TA acceptance.
+ISSUE is a review flag derived from unresolved SupportCase/payment exception records, not a lifecycle state that overwrites payment/stock state. Address may be collected before payment; READY_TO_SHIP only after both conditions. Paid cancellations/refunds go to manual case outside automated refund scope. When a validated address already exists, verified payment may transition directly to READY_TO_SHIP atomically; otherwise PAID_WAITING_ADDRESS. Never reserve or release twice. The detailed transition table is defined in the technical design.
 
 ## 7. Logical data requirements (not final ERD)
-Reuse old relational concepts; reconcile existing SQL and ERD (they differ) after approval.
+Logical data model; keys, constraints and indexes are specified in the ERD and database design.
 - UserAccount, ProviderIdentity (unique issuer + subject, linked to UserAccount), Merchant, MerchantMember, MerchantSettings, SalesChannel
 - Customer, Conversation, Message
 - Product, ProductVariant, StockMovement
 - Order, OrderItem, Payment, EvidenceFile, ShippingRecord, OrderEvent
 - KnowledgeItem, SupportCase, SupportCaseEvent, AiRun, AuditLog
 - MerchantNotification if required by approved scope; otherwise derive issues from real records.
-Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:N scoped domain records; Customer 1:N orders/conversations; Order 1:N items/payment attempts/events; support case links only same-store resources. Preserve FK, uniqueness, status checks, tenant-aware constraints and useful indexes. No final count until ERD review. Auth entities not counted as business entities for course requirement.
+Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:N scoped domain records; Customer 1:N orders/conversations; Order 1:N items/payment attempts/events; support case links only same-store resources. Preserve FK, uniqueness, status checks, tenant-aware constraints and useful indexes. No final count until ERD review.
 
 ## 8. Technology and interfaces
-- Next.js + TypeScript + Tailwind (reuse existing UI where appropriate), NestJS REST + Swagger/OpenAPI, PostgreSQL + Prisma migrations/seed, Auth.js for Google OIDC and application session, NestJS verifies identity/token and enforces authorization; JWT as appropriate. Modular monolith; BFF for authenticated dashboard; LINE webhook directly to NestJS authorized integration endpoint. AI provider adapter and storage/channel adapters with clear boundaries. No business-state authority in frontend/localStorage.
-- API groups (proposed): auth, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard, webhooks/line. Contract design after SRS approval.
+- Next.js + TypeScript + Tailwind, NestJS REST + Swagger/OpenAPI, PostgreSQL + Prisma migrations/seed, Auth.js for Google OIDC and application session, NestJS verifies identity/token and enforces authorization; JWT as appropriate. Modular monolith; BFF for authenticated dashboard; LINE webhook directly to NestJS authorized integration endpoint. AI provider adapter and storage/channel adapters with clear boundaries. No business-state authority in frontend/localStorage.
+- API groups (proposed): auth, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard, webhooks/line. Detailed contracts are specified in the API design.
 - External integration matrix:
 | Provider | Type | Purpose | Status |
 | --- | --- | --- | --- |
-| LINE Messaging API | communication | webhook/reply/customer channel | existing alpha reported; new backend unverified |
-| OpenAI API | AI | natural language and tool calling | prior AI CS verified in separate app; integrated flow unverified |
-| Google Identity | authentication (OIDC) | alternative Owner/Staff sign-in | required by Owner; configuration/live verification pending |
+| LINE Messaging API | communication | webhook/reply/customer channel | planned; integration verification pending |
+| OpenAI API | AI | natural language and tool calling | planned; integration verification pending |
+| Google Identity | authentication (OIDC) | alternative Owner/Staff sign-in | configuration/live verification pending |
 | Cloudflare R2 | object storage | private payment evidence | proposed; verify budget/config |
-No new spend without Owner consent. Confirm TA accepts three distinct third-party types and whether lesson overlap affects eligibility. No automatic billing activation.
+External integrations require authorized credentials and explicit spending limits. No automatic billing activation.
 
 ## 9. Non-functional requirements (NFR) and security (SEC)
 | ID | Requirement |
@@ -225,7 +213,7 @@ No new spend without Owner consent. Confirm TA accepts three distinct third-part
 | SEC-06 | Private R2 objects, file type/content/size checks, short-lived authorized URLs, no public evidence. |
 | SEC-07 | AI prompt injection resistance: untrusted message/KB data, scoped tools, validate structured output, human/customer approval, no arbitrary commands, budget caps. |
 | SEC-08 | Transactions/constraints/idempotency for reserve/release/pay/confirm; test concurrency and stale state. |
-| SEC-09 | Redact logs, restrict customer data, synthetic demo, synthetic demo only; proposed retention: purge test evidence and messages after 30 days or earlier when no longer needed, except sanitized audit metadata; require documented retention/access policy before actual customer data use; no unsupported PDPA-compliance claim. |
+| SEC-09 | Redact logs, restrict customer data, synthetic demo data only; proposed retention: purge test evidence and messages after 30 days or earlier when no longer needed, except sanitized audit metadata; require documented retention/access policy before actual customer data use; no unsupported PDPA-compliance claim. |
 | SEC-10 | Applicable OWASP ASVS and Web/LLM Top 10 controls; dependency/secret checks; no claim of certification. |
 
 ## 10. Acceptance criteria and verification
@@ -245,39 +233,18 @@ No new spend without Owner consent. Confirm TA accepts three distinct third-part
 | AC-12 | Dashboard totals match seeded DB queries; restart preserves data. |
 | AC-13 | Real LINE/OpenAI/R2 integrations tested separately and end-to-end within approved budget; if unavailable mark BLOCKED, do not substitute mocked PASS. |
 | AC-14 | Clean install, migration, seed, lint/typecheck/build, unit/integration/E2E, authorization, concurrent stock, security and responsive tests; hosted smoke test and Swagger. |
-| AC-15 | Owner demonstrates code reading, API→service→DB data flow, permission boundaries, real bug diagnosis and fix verification; disclose AI assistance under course rules. |
+| AC-15 | Technical documentation describes the API-to-service-to-database data flow, authorization boundaries, reproducible verification steps and known limitations. |
 
-Proposed AI evaluation: small synthetic conversation suite covering FAQ, availability, multi-turn order, ambiguity/correction, own order status, insufficient knowledge, dispute, malicious instruction and cross-customer access. Report task completion, factual correctness, required clarification/escalation, unsafe action rate and cost; record exact model, commit, fixture, expected/actual. No fabricated target scores or carry-over of QA-STUDIO's 40-workflow experiment. Mock and live tests separated.
+Proposed AI evaluation: small synthetic conversation suite covering FAQ, availability, multi-turn order, ambiguity/correction, own order status, insufficient knowledge, dispute, malicious instruction and cross-customer access. Report task completion, factual correctness, required clarification/escalation, unsafe action rate and cost; record exact model, commit, fixture, expected/actual. Report measured results only. Mock and live tests separated.
 
-## 11. DevNest mapping and schedule
-| Course area | Proposed coverage |
-| --- | --- |
-| Auth / roles | Owner + Staff, email/password + Google Login, protected resources |
-| Business entities ≥2 | Product/Variant, Order/OrderItem, Payment, SupportCase (in addition to auth) |
-| Core features ≥2 | Order/inventory management and AI customer support; payment/shipping workflow |
-| Relationships, business logic, CRUD/pagination | FR-02, FR-05, FR-07, BR-01–15 |
-| 3 distinct third-party categories | LINE / OpenAI / R2; additional Google Identity authentication; TA confirmation pending |
-| Fullstack + quality | Next.js, NestJS, Prisma/PostgreSQL, Swagger, testing, Git |
-SRS revision must be accepted by TA before revised ERD/Figma according to course process. Original SRS/ERD deadlines 8/11 Dec have passed; Figma 15 Dec; exam 28 Dec. Because project change is 14 Dec, obtain TA confirmation on revised submission dates and permission to reuse existing work. Do not claim acceptance. Existing milestone dates 21/23/25 Dec are targets subject to TA. Prioritize complete secure workflow; defer Should.
+## 11. Technical design constraints
 
-## 12. Design decisions under delegated authority
-| ID | Decision / external dependency | Status |
-| --- | --- | --- |
-| D-01 | Product name AI Business Assistant (Owner decision); independent repository AI-BUSINESS-ASSISTANT. Phase 1 serves online sellers via LINE OA; future service appointments/queues are roadmap only. | selected |
-| D-02 | One configured OA/store for live demo; store-scoped schema and Owner/Staff memberships; test isolation with two synthetic stores. | selected |
-| D-03 | OpenAI + LINE + R2; Google Identity additionally required for login by Owner on 14 Dec 2026. Do not assume prior keys/quotas carry over. | selected; access/budget/TA acceptance pending |
-| D-04 | AI proposes order, explicit customer/staff confirmation authorizes deterministic reservation; Owner manually verifies transfer. | selected |
-| D-05 | Exact full transfer only; partial/mismatch/duplicate/refund become human review, no automatic refund. | selected |
-| D-06 | One canonical SKU inventory, 30-minute hold default, fixed shipping fee, issue as separate review flag, price snapshot. | selected |
-| D-07 | Staff manages products, stock, orders, cases and shipping within assigned store; Owner manages membership, policies, payment approval. Reply-only channel; no promise of unsolicited updates. | selected |
-| D-08 | Revised dates, permission to reuse prior work and AI disclosure, course requirements and provider eligibility. | TA confirmation pending |
-| D-09 | Synthetic demo accounts/data, private evidence, no public credentials, retention review before actual customer use. | selected |
- 
-These are technical choices made within the Owner's delegation on 14 Dec 2026, not claims that the TA approved them. Do not require the Owner to re-decide routine choices. Material scope changes, spending, production data, credentials and public deployment still require authorization.
+- One configured LINE OA per store for the initial integration. Verify isolation with two synthetic stores.
+- Canonical SKU inventory, exact THB amounts, price snapshots, fixed shipping fees, and default 30-minute reservations.
+- Explicit customer or authorized staff confirmation; Owner-only verification of bank transfers. Payment exceptions require human review.
+- Reply-only LINE integration; no unsolicited notification claims.
+- Google Identity, LINE Messaging API, OpenAI API and private Cloudflare R2 storage require configured access and live verification.
+- Use synthetic data for development and demonstrations. Define privacy, retention and access policies before using actual customer data.
+- Keep shared customer, channel, knowledge, AI and support modules independent of commerce-specific workflows.
+- Maintain a clear distinction between proposed functionality, implemented functionality and verified results.
 
-## 13. Source references
-- OrderFlow: https://github.com/Palatip18/orderflow-admin-os/tree/d15253423a4dd624cddd1bc5947b561049f90a5c (README, PROJECT_LOCK, ARCHITECTURE, ERD/schema, Sprint 1A report).
-- AI CS: https://github.com/Palatip18/ai-customer-support (README, ARCHITECTURE, VERIFICATION-REPORT).
-- Course criteria to re-confirm with TA; reused architecture/learning approach is not evidence of new app readiness.
-
-End of submission candidate. Review with TA before final scope freeze and ERD/Figma submission. No implementation or provider verification has been performed for the new app.
