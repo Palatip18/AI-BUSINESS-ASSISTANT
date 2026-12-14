@@ -3,7 +3,6 @@
 
 Version: 1.0  
 Language: English ([Thai edition](AI_BUSINESS_ASSISTANT_SRS_v1.0.md))  
-Status: Proposed MVP requirements; implementation and verification pending.
 
 ## 1. Introduction
 
@@ -113,10 +112,6 @@ The administration interface exposes only store and account metadata needed for 
 | Store security audit history | Yes | No |
 
 Store permissions apply only to the assigned store. Each Store Owner owns one store; invited Store Staff belong to one store. Platform accounts are separate from store membership. The backend checks identity, role, account status and resource scope before granting access.
-
-### 3.3 Customers through LINE OA
-
-Customers have no application account or user role. They communicate with the store exclusively through LINE OA. The backend verifies the LINE event and store channel binding to permit public store inquiries and access to the customer's own orders without exposing other customers' information.
 
 ## 4. Functional requirements
 
@@ -279,12 +274,12 @@ Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:
 - Next.js + TypeScript + Tailwind, NestJS REST + Swagger/OpenAPI, PostgreSQL + Prisma migrations/seed with pgvector for RAG embeddings and parameterized vector queries, Auth.js for Google OIDC and application session, NestJS verifies identity/token and enforces authorization; JWT as appropriate. Modular monolith; BFF for authenticated dashboard; LINE webhook directly to NestJS authorized integration endpoint. AI provider adapter and storage/channel adapters with clear boundaries. No business-state authority in frontend/localStorage.
 - API groups (proposed): auth, platform/stores, platform/staff, platform/audit, platform/billing, wallet/topups, wallet/usage, wallet/addons, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard, reports, webhooks/line. Detailed contracts are specified in the API design.
 - External integration matrix:
-| Provider | Type | Purpose | Status |
-| --- | --- | --- | --- |
-| LINE Messaging API | communication | webhook/reply/customer channel | planned; integration verification pending |
-| OpenAI API | AI | LLM, text embeddings for RAG, and tool calling | planned; integration verification pending |
-| Google Identity | authentication (OIDC) | alternative sign-in for all four application roles | configuration/live verification pending |
-| Cloudflare R2 | object storage | private payment evidence and knowledge documents | proposed; verify budget/config |
+| Provider | Type | Purpose  |
+| --- | --- | ---  |
+| LINE Messaging API | communication | customer webhooks and replies; daily report delivery  |
+| OpenAI API | AI | LLM, text embeddings for RAG, and tool calling  |
+| Google Identity | authentication (OIDC) | alternative sign-in for all four application roles  |
+| Cloudflare R2 | object storage | private payment evidence and knowledge documents  |
 External integrations require authorized credentials and explicit spending limits. No automatic billing activation.
 
 ## 9. Non-functional requirements (NFR) and security (SEC)
@@ -352,5 +347,5 @@ Proposed AI evaluation: small synthetic conversation suite covering FAQ, availab
 - Use one configurable LLM provider and an embedding model, store-scoped RAG in PostgreSQL/pgvector, and scoped business tools. Validate pgvector support in the target database and the real embedding/retrieval path before release; no extra paid infrastructure without authorization.
 - Use a modular monolith and the existing database. Public storefronts, payment gateways, automated refunds, carrier APIs, ERP and recurring subscription billing are outside this release scope.
 - Separate simulated top-up adapters from wallet settlement and metering so a future real payment provider can be integrated. Phase 1 credits and service rates are for demonstration; actual AI provider token metering and database credit deductions must work within authorized usage budgets.
-- Maintain a clear distinction between proposed functionality, implemented functionality and verified results.
+
 
