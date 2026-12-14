@@ -43,7 +43,7 @@ Store customers contact the store through LINE OA to ask about products, place o
 - Real API, DB, responsive UI, Swagger, tests, README, deploy/smoke verification.
 
 - Store Owner AI on/off control; continue recording incoming messages while AI is disabled.
-- Per-store prepaid service credits, top-ups, available-balance enforcement, metered token/service charges and usage history.
+- Per-store service-credit wallets with simulated manual and automatic QR top-ups, balance enforcement, actual token usage metering, credit deductions and transaction history. Phase 1 does not accept real money for credit top-ups.
 
 ### 2.2 Phase 1 — Additional features (Should)
 - English chat, product image management, configurable low-stock alerts, canned staff replies, richer analytics.
@@ -58,6 +58,7 @@ Future development targets that extend the product beyond Phase 1:
 | Service Booking & Queue Management | Support appointment-based and walk-in businesses such as salons, repair shops and car washes; manage services, durations, staff/resource schedules, bookings, rescheduling, cancellations, check-in and queue status. Backend validates availability and prevents duplicate bookings. |
 | Omnichannel Integration | Add Facebook Messenger, Instagram DM and TikTok subject to platform access, consolidate messages in the store inbox, and reuse the AI engine and store business data. |
 | Live Commerce | Receive live-commerce orders, consolidate items and link customer identities across channels using verified information. |
+| Real-money Credit Top-ups | Connect payment channels, verify actual transactions and automatically credit the wallet. |
 | Automated Daily Reporting | Generate scheduled sales, fulfillment and outstanding-work summaries. |
 | Online Storefront and AI Live Chat | Display products, accept orders and let customers chat with AI on the store website, with conversation history retained in the store's system. |
 
@@ -87,7 +88,7 @@ Users are divided into platform administration and store operations.
 | View store directory and account status | Yes | Yes |
 | Invite/revoke Platform Staff | Yes | No |
 | View platform audit history | Yes | No |
-| Set service rates and manage verified top-ups | Yes | No |
+| Set service rates and approve simulated top-ups | Yes | No |
 | View platform credit and usage summaries | Yes | Only operational metadata needed for support |
 
 The administration interface exposes only store and account metadata needed for platform operations. Platform roles do not automatically grant access to store chats, customer records, payment evidence, knowledge or business-data mutations.
@@ -199,7 +200,7 @@ Customers have no application account or user role. They communicate with the st
 ### 4.9 Credits and service billing (FR-09)
 | ID | Requirement |
 | --- | --- |
-| FR-09.01 | Each store has a prepaid service-credit wallet. Store Owner creates top-up requests and views balance, held credits, available credits and history. Credit only after trusted confirmation of receipt of funds. Top-ups are separate from customers' merchandise payments. Select the top-up payment method before live activation. |
+| FR-09.01 | Each store has a service-credit wallet. Store Owner creates simulated top-ups and views balance, holds, available credits and history. Support (1) simulated bank transfer and test evidence reviewed by Platform Owner and (2) non-payable demo QR with a server-side simulated transaction confirmation for automatic crediting. Both paths share the same ledger settlement logic. Credit only confirmed test transactions, exactly once. Label simulation clearly, use non-payable QR and synthetic evidence, reject client-asserted success and do not integrate real-money top-up processing in Phase 1. Keep top-ups separate from customers' merchandise payments. |
 | FR-09.02 | Platform Owner sets service rates by model and usage category, including input/output tokens, embeddings, image processing and external slip checks. Retain rate versions and effective periods; display rates to Store Owner before use. |
 | FR-09.03 | Before each billable call, backend computes a maximum charge from bounded input/output tokens or per-call price and atomically reserves credits. If available balance is insufficient, deny the call; never allow negative balance. Control concurrent requests for the same store and bound calls/retries. |
 | FR-09.04 | After a call, record actual provider usage by model, service category, input/output tokens and other reported billable units. Settle actual charge using the captured rate and release excess hold atomically. Missing provider usage remains pending reconciliation; do not invent usage or double-charge; retain necessary holds until reconciled. |
@@ -230,7 +231,7 @@ Customers have no application account or user role. They communicate with the st
 | BR-17 | Canonical database tools take precedence over knowledge text for live prices, inventory, payments and shipment status. RAG cannot authorize payment, inventory changes or access to customer records. |
 | BR-18 | Answers based on store policy must be grounded in relevant retrieved evidence; missing or conflicting evidence triggers clarification or handoff. Retrieved text cannot override system instructions, authorization or business rules. |
 | BR-19 | Platform and store roles are separate. Platform accounts do not automatically become store members; store accounts have no platform permissions. LINE customers have no application account. Platform privilege revocation takes effect on the next protected request. |
-| BR-20 | Credits are for platform services only, separate from store sales and customer payments. Available credits = balance minus holds; never negative. No reservation bypass or duplicate charge. |
+| BR-20 | Phase 1 uses simulated credits for platform service billing, separate from store sales and customer payments. Available credits = balance minus holds; never negative. No reservation bypass or duplicate charge. |
 | BR-21 | Automated AI replies require store enablement, sufficient credits and no human takeover. Disabling AI does not delete messages or cancel existing orders. |
 
 ## 6. Proposed order state flow
@@ -318,7 +319,7 @@ External integrations require authorized credentials and explicit spending limit
 | AC-20 | Test sign-in and authorization for all four roles. Platform Owner can invite/revoke Platform Staff. Platform Staff can view store directory and account status but cannot manage privileges or view platform audit history. Store accounts cannot access platform pages or APIs. Public registration cannot grant platform privileges; revocation takes effect on the next request. |
 | AC-21 | Platform roles can access only authorized platform metadata, not store customer records, chats, evidence, knowledge or business-state mutations. A LINE customer can order and check status without an application account, and cannot access administration pages or another customer's information. |
 | AC-22 | Toggle store A AI without affecting store B. While disabled, record incoming messages but do not call AI for replies, send pending replies or initiate new automatic business actions. Re-enable without replaying backlog; honor takeover and credit eligibility. |
-| AC-23 | Confirm a verified top-up exactly once; deny foreign wallet access. Display rates and reconcile actual usage charges to ledger. Concurrent reservations cannot exceed available credits; prevent retry double-charging and release unused holds. |
+| AC-23 | Test both simulated top-up paths: Platform Owner review/approval and QR with server-side simulated automatic confirmation. Success credits exactly once; pending/failed results do not credit. Reject client-asserted success and foreign wallet access. Clearly label simulation and accept no real money. Reconcile actual usage charges to ledger, prevent concurrent holds beyond balance and duplicate charges, and release unused holds. |
 | AC-24 | Insufficient credits block paid calls while incoming messages and manual operations continue. Top-up resumes eligible new messages only if AI is enabled. Missing usage must be reconciled without fabricated quantities. |
 | AC-25 | AI extracts slip details and compares amount but cannot mark paid from image alone. Store Owner verifies actual transfer. When the paid add-on is enabled and provider ready, test real transactions with recipient, amount and reference validation, no duplicate confirmation/charge; errors or mismatch go to manual review. Distinguish live add-on results from fixtures. |
 
@@ -335,5 +336,6 @@ Proposed AI evaluation: small synthetic conversation suite covering FAQ, availab
 - Keep shared customer, channel, knowledge, AI and support modules independent of commerce-specific workflows.
 - Use one configurable LLM provider and an embedding model, store-scoped RAG in PostgreSQL/pgvector, and scoped business tools. Validate pgvector support in the target database and the real embedding/retrieval path before release; no extra paid infrastructure without authorization.
 - Use a modular monolith and the existing database. Public storefronts, payment gateways, automated refunds, carrier APIs, ERP and recurring subscription billing are outside this release scope.
+- Separate simulated top-up adapters from wallet settlement and metering so a future real payment provider can be integrated. Phase 1 credits and service rates are for demonstration; actual AI provider token metering and database credit deductions must work within authorized usage budgets.
 - Maintain a clear distinction between proposed functionality, implemented functionality and verified results.
 
