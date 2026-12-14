@@ -22,13 +22,17 @@ Customers ask about prices, colors, sizes, stock, payment methods and shipping t
 - Store data and history persist in PostgreSQL and remain auditable.
 - Evaluate operational quality and business outcomes using verifiable test evidence.
 
-### 1.4 Stakeholders
-Store Owner, Staff and Customer communicating through LINE OA.
+### 1.4 Users and customers
+
+The application has four user roles: Platform Owner, Platform Staff, Store Owner and Store Staff.
+
+Store customers contact the store through LINE OA to ask about products, place orders, submit payment evidence and check order status. They do not register or sign in to AI Business Assistant.
 
 ## 2. Product scope and roadmap
 
 ### 2.1 Phase 1 — Core features (Must)
-- Multi-tenant application with one store per independent Owner account; email/password or Google Login (OpenID Connect), logout, per-store Owner/Staff authorization and strict data isolation. An invited Staff account belongs to the inviting store only. Phase 1 uses a single-store workspace per account.
+- Multi-tenant application with one store per independent Store Owner account and invited Store Staff. Support email/password or Google Login (OpenID Connect), logout, separate platform and store authorization, and strict tenant isolation.
+- Platform administration for store directory and account status, platform staff account management and platform-level audit history according to role.
 - Product catalog, SKU/variants, prices, available/reserved stock and stock adjustments.
 - LINE OA inbound chat/reply and unified internal inbox; admin can create an order manually.
 - LLM-based customer support with Retrieval-Augmented Generation (RAG) and scoped tool calling: understand Thai, retrieve relevant approved store knowledge, use live business records, clarify missing information, propose orders, obtain confirmation and escalate exceptions.
@@ -56,37 +60,65 @@ Future development targets that extend the product beyond Phase 1:
 
 Extension approach: share account, store authorization, customer, messaging, knowledge base, AI tools, support cases and audit modules. Separate commerce business logic from booking and queue workflows.
 
-### 2.4 Phase 1 scope boundaries
+### 2.4 Phase 1 delivery scope
 
-Phase 1 focuses on the commerce and LINE OA workflow. Public storefronts, online checkout/payment gateways, autonomous money movement/refunds, unverified bank automation, shipping carrier APIs, accounting/ERP, subscription billing, separate vector database services and advanced RAG infrastructure, autonomous agents, source code testing, microservices and infrastructure queues are outside this release scope. Delivery and release readiness are evaluated against the acceptance criteria in Section 10.
+The release supports sales through LINE OA, from product inquiries and order intake to payment verification and fulfillment. Store Owners and Store Staff use the store dashboard; Platform Owners and Platform Staff use a separate administration interface.
+
+Payments use bank transfers according to store settings and manual verification by the Store Owner. Staff record shipping carriers and tracking numbers. PostgreSQL and pgvector store business data and RAG knowledge.
 
 ## 3. Roles and permissions
 
-Each independently registered Owner has exactly one store (Merchant). Staff accounts join that store by invitation rather than creating another store. Each onboarded application account is associated with only one store; pending onboarding has no business-data access. Roles are scoped to the associated store. LINE customers are separate channel identities, not dashboard users. Multiple stores use the same application and database, with isolated business data and settings.
+Users are divided into platform administration and store operations.
 
-| Action | Owner | Staff | Customer |
-| --- | --- | --- | --- |
-| Store settings/staff management | yes | no | no |
-| View/manage products and stock | yes | yes, same store | public catalog data through AI only |
-| Inbox/order/customer operations | yes | same store only | own channel conversation/order |
-| Confirm payment | yes | no; Owner approval | submit evidence only |
-| Shipping/update support case | yes | same store only | ask status / supply details |
-| Manage approved knowledge | yes | read only | public knowledge via AI |
-| Dashboard/audit | yes | operational view, no security audit | no |
+| Role | Responsibility |
+| --- | --- |
+| Platform Owner | Oversee the platform, view store directory and account status, manage Platform Staff accounts and inspect platform audit history. |
+| Platform Staff | View store directory and account status to support users within assigned permissions. |
+| Store Owner | Manage their own store, settings, LINE OA, staff, products, orders, payments and knowledge. |
+| Store Staff | Handle customer service, orders, inventory and fulfillment for the assigned store. |
 
-Every protected request must check session, current membership, role and target resource. Customer identity from validated LINE event and shop binding, not from a name, order ID, model output or phone alone. No cross-store access. No automatic account linking based only on email.
+### 3.1 Platform permissions
+
+| Action | Platform Owner | Platform Staff |
+| --- | --- | --- |
+| View store directory and account status | Yes | Yes |
+| Invite/revoke Platform Staff | Yes | No |
+| View platform audit history | Yes | No |
+
+The administration interface exposes only store and account metadata needed for platform operations. Platform roles do not automatically grant access to store chats, customer records, payment evidence, knowledge or business-data mutations.
+
+### 3.2 Store permissions
+
+| Action | Store Owner | Store Staff |
+| --- | --- | --- |
+| Store settings, LINE OA and staff management | Yes | No |
+| Products and inventory | Yes | Yes |
+| Inbox, orders and customers | Yes | Yes |
+| Verify payment | Yes | No |
+| Shipping and support cases | Yes | Yes |
+| Manage and approve knowledge | Yes | Read and test retrieval |
+| Operational dashboard | Yes | Yes |
+| Store security audit history | Yes | No |
+
+Store permissions apply only to the assigned store. Each Store Owner owns one store; invited Store Staff belong to one store. Platform accounts are separate from store membership. The backend checks identity, role, account status and resource scope before granting access.
+
+### 3.3 Customers through LINE OA
+
+Customers have no application account or user role. They communicate with the store exclusively through LINE OA. The backend verifies the LINE event and store channel binding to permit public store inquiries and access to the customer's own orders without exposing other customers' information.
 
 ## 4. Functional requirements
 
 ### 4.1 Account and store (FR-01)
 | ID | Requirement |
 | --- | --- |
-| FR-01.01 | Owner registers with email/password or Google and completes onboarding to create exactly one store and Owner membership atomically. Returning users enter their own store; repeated onboarding cannot create a second store. Passwords are securely hashed. Staff join an existing store through an expiring single-use invitation accepted by the intended authenticated account; no self-promotion, second store membership or automatic account linking. |
+| FR-01.01 | Store Owner registers with email/password or Google and completes onboarding to create exactly one store and Owner membership atomically. Returning users enter their own store; repeated onboarding cannot create a second store. Passwords are securely hashed. Store Staff join an existing store through an expiring single-use invitation accepted by the intended authenticated account; no self-promotion, second store membership or automatic account linking. |
 | FR-01.02 | Server validates session/JWT; protect routes and APIs. |
-| FR-01.03 | Owner adds/revokes store staff, updates store settings and public sales/payment/shipping policies. Revocation takes effect on subsequent protected requests. |
+| FR-01.03 | Store Owner adds/revokes store staff, updates store settings and public sales/payment/shipping policies. Revocation takes effect on subsequent protected requests. |
 | FR-01.04 | Support multiple independent stores in the same application. Derive the store context from the authenticated account's active membership on the server; do not trust client-supplied store IDs. Each store has its own settings, staff, customers, products, inventory, orders, payment information, evidence, conversations, knowledge, AI context, cases and reports. An unbound or revoked account cannot access store data. |
-| FR-01.05 | Owner and Staff can register/sign in with Google via OpenID Connect as an alternative to email/password. Validate the Google identity server-side, map the stable issuer/subject to a local UserAccount, and issue the same application session. Google sign-in does not grant store membership, Owner privileges in an existing store, or bypass invitations. Do not automatically merge accounts solely by matching email. Explicit authenticated linking or a separate account-recovery flow is required for an existing account. Logout terminates the application session. |
+| FR-01.05 | Store Owner and Store Staff can register/sign in with Google via OpenID Connect as an alternative to email/password. Validate the Google identity server-side, map the stable issuer/subject to a local UserAccount, and issue the same application session. Google sign-in does not grant store membership, Store Owner privileges in an existing store, or bypass invitations. Do not automatically merge accounts solely by matching email. Explicit authenticated linking or a separate account-recovery flow is required for an existing account. Logout terminates the application session. |
 | FR-01.06 | Each store Owner can configure and disconnect the store's own LINE OA. Phase 1 supports one active LINE OA per store, not one shared OA for the entire application. A channel cannot be actively bound to two stores. Validate incoming webhook signatures with the bound channel secret before processing and send replies with the corresponding credential. Protect channel credentials server-side with encrypted storage or a server-side secret reference; never expose credentials to the browser or AI. |
+| FR-01.07 | Provision the initial Platform Owner securely. The Platform Owner can invite and revoke Platform Staff through expiring single-use invitations bound to the intended authenticated recipient. Authorized platform accounts support email/password or Google sign-in. Public registration cannot create a platform role or elevate privileges. |
+| FR-01.08 | Provide a platform administration interface separate from store dashboards. Platform Owner and Platform Staff may view store directory and account status using minimal operational metadata. The Platform Owner manages Platform Staff accounts and views platform audit history. Record actor, time and privilege changes. Platform roles do not automatically grant access to store business data. |
 
 ### 4.2 Products and inventory (FR-02)
 | ID | Requirement |
@@ -158,7 +190,7 @@ Every protected request must check session, current membership, role and target 
 ## 5. Business rules (BR)
 | ID | Rule |
 | --- | --- |
-| BR-01 | Each Owner account owns exactly one store after onboarding; each onboarded account belongs to exactly one store. Enforce unique Owner-to-store and user-to-membership relationships at database level and create the store and membership atomically. Staff cannot create or join another store while associated with their existing store. All business records belong to exactly one store; relationships, business identifiers, queries and aggregates must preserve store scope through tenant-aware foreign keys or equivalent database constraints. No cross-store merging or implicit access by matching customer identities. |
+| BR-01 | Each Owner account owns exactly one store after onboarding; each onboarded store account belongs to exactly one store. Enforce unique Owner-to-store and user-to-membership relationships at database level and create the store and membership atomically. Staff cannot create or join another store while associated with their existing store. All business records belong to exactly one store; relationships, business identifiers, queries and aggregates must preserve store scope through tenant-aware foreign keys or equivalent database constraints. No cross-store merging or implicit access by matching customer identities. |
 | BR-02 | Order total = sum of item quantities × stored unit prices plus only explicitly configured charges; money uses exact decimal/integer minor units, not float. |
 | BR-03 | Quantities positive integers; no stock below zero; reserve concurrently using DB transaction/conditional update or locking. |
 | BR-04 | Draft does not reserve. Confirmation reserves all items atomically; retries do not reserve twice. |
@@ -176,6 +208,7 @@ Every protected request must check session, current membership, role and target 
 | BR-16 | RAG retrieval is restricted to the current store and approved, effective, current, successfully indexed knowledge. Superseded, archived, failed or foreign-store chunks must never be returned. |
 | BR-17 | Canonical database tools take precedence over knowledge text for live prices, inventory, payments and shipment status. RAG cannot authorize payment, inventory changes or access to customer records. |
 | BR-18 | Answers based on store policy must be grounded in relevant retrieved evidence; missing or conflicting evidence triggers clarification or handoff. Retrieved text cannot override system instructions, authorization or business rules. |
+| BR-19 | Platform and store roles are separate. Platform accounts do not automatically become store members; store accounts have no platform permissions. LINE customers have no application account. Platform privilege revocation takes effect on the next protected request. |
 
 ## 6. Proposed order state flow
 ```mermaid
@@ -197,7 +230,7 @@ ISSUE is a review flag derived from unresolved SupportCase/payment exception rec
 
 ## 7. Logical data requirements (not final ERD)
 Logical data model; keys, constraints and indexes are specified in the ERD and database design.
-- UserAccount, ProviderIdentity (unique issuer + subject, linked to UserAccount), Merchant, MerchantMember (unique user_id; one store per account), MerchantSettings, SalesChannel (one active LINE OA per merchant; channel identity unique across active bindings)
+- UserAccount, ProviderIdentity (unique issuer + subject, linked to UserAccount), PlatformRole (separate from store membership), Merchant, MerchantMember (unique user_id; one store per store account), MerchantSettings, SalesChannel (one active LINE OA per merchant; channel identity unique across active bindings)
 - Customer, Conversation, Message
 - Product, ProductVariant, StockMovement
 - Order, OrderItem, Payment, EvidenceFile, ShippingRecord, OrderEvent
@@ -207,13 +240,13 @@ Order ↔ Product is M:N through OrderItem; Product 1:N SKU/variant; Merchant 1:
 
 ## 8. Technology and interfaces
 - Next.js + TypeScript + Tailwind, NestJS REST + Swagger/OpenAPI, PostgreSQL + Prisma migrations/seed with pgvector for RAG embeddings and parameterized vector queries, Auth.js for Google OIDC and application session, NestJS verifies identity/token and enforces authorization; JWT as appropriate. Modular monolith; BFF for authenticated dashboard; LINE webhook directly to NestJS authorized integration endpoint. AI provider adapter and storage/channel adapters with clear boundaries. No business-state authority in frontend/localStorage.
-- API groups (proposed): auth, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard, webhooks/line. Detailed contracts are specified in the API design.
+- API groups (proposed): auth, platform/stores, platform/staff, platform/audit, merchants/members, products/variants/stock, customers/conversations, orders/confirm/cancel, payments/review, evidence, shipping, knowledge, cases, dashboard, webhooks/line. Detailed contracts are specified in the API design.
 - External integration matrix:
 | Provider | Type | Purpose | Status |
 | --- | --- | --- | --- |
 | LINE Messaging API | communication | webhook/reply/customer channel | planned; integration verification pending |
 | OpenAI API | AI | LLM, text embeddings for RAG, and tool calling | planned; integration verification pending |
-| Google Identity | authentication (OIDC) | alternative Owner/Staff sign-in | configuration/live verification pending |
+| Google Identity | authentication (OIDC) | alternative sign-in for all four application roles | configuration/live verification pending |
 | Cloudflare R2 | object storage | private payment evidence | proposed; verify budget/config |
 External integrations require authorized credentials and explicit spending limits. No automatic billing activation.
 
@@ -226,7 +259,7 @@ External integrations require authorized credentials and explicit spending limit
 | NFR-04 | Maintainable readable TypeScript, Ponytail/KISS, module boundaries, minimal dependencies, formatter/lint/typecheck/build. |
 | NFR-05 | Document API contracts, setup/env, deployment, data flow, tests, limitations. |
 | SEC-01 | Secure password hashing, signed expiring session/JWT, protected routes, deny by default, rate limit auth and AI; no shared demo password as actual auth. For Google OIDC use a maintained library, validated state/nonce and PKCE as applicable, strict callback URLs, server-side ID-token signature/issuer/audience/expiry checks, verified email when relied upon, stable issuer/subject identity, minimal scopes, and no automatic account linking by email. Never expose OAuth secrets or tokens to AI, browser logs or public session payloads. |
-| SEC-02 | Derive merchant_id from the authenticated active membership or verified LINE channel binding. Enforce store/customer resource authorization on every protected read/write, search, aggregate, file access and AI tool call. Prevent IDOR/BOLA, privilege escalation, cross-store cache/history reuse and cross-store attachments. Never authorize by a resource ID, client-supplied merchant_id or model output alone. |
+| SEC-02 | Separate authorization for platform and store routes. Derive merchant_id from the authenticated active membership or verified LINE channel binding. Enforce store/customer resource authorization on every protected read/write, search, aggregate, file access and AI tool call. Prevent IDOR/BOLA, privilege escalation, cross-store cache/history reuse and cross-store attachments. Never authorize by a resource ID, client-supplied merchant_id or model output alone. |
 | SEC-03 | DTO/schema validation, parameterized ORM, safe errors, XSS/CSRF/CORS/security headers as applicable, input size limits. |
 | SEC-04 | Secrets only server env; no key/token/PII in repo/client/logs; .env.example blank values; HTTPS when hosted. |
 | SEC-05 | Raw LINE signature validation, trusted shop/channel mapping, deduplication, bounded processing, explicit delivery failure. |
@@ -258,12 +291,14 @@ External integrations require authorized credentials and explicit spending limit
 | AC-17 | Approve knowledge for two stores, generate real embeddings, retrieve relevant approved chunks for Thai paraphrased questions, and verify that retrieved evidence supports the LLM answer. Record model, retrieved source/version IDs and response. Distinguish live verification from fixtures. |
 | AC-18 | Retrieval excludes foreign, draft, archived, superseded or unsuccessfully indexed knowledge; editing/archiving invalidates previous chunks. With missing evidence, retrieval failure or conflicting information the system clarifies or hands off; canonical live-data tools take precedence over stale knowledge. |
 | AC-19 | Prompt-injection text in retrieved chunks cannot override instructions, access another store/customer, confirm payment or change business state. Staff can inspect only their own store's indexing status and retrieval trace. |
+| AC-20 | Test sign-in and authorization for all four roles. Platform Owner can invite/revoke Platform Staff. Platform Staff can view store directory and account status but cannot manage privileges or view platform audit history. Store accounts cannot access platform pages or APIs. Public registration cannot grant platform privileges; revocation takes effect on the next request. |
+| AC-21 | Platform roles can access only authorized platform metadata, not store customer records, chats, evidence, knowledge or business-state mutations. A LINE customer can order and check status without an application account, and cannot access administration pages or another customer's information. |
 
 Proposed AI evaluation: small synthetic conversation suite covering FAQ, availability, multi-turn order, ambiguity/correction, own order status, insufficient knowledge, dispute, malicious instruction and cross-customer access. Include semantic paraphrases, expected source retrieval, stale/archived knowledge, missing evidence, conflicting knowledge versus live tools, and cross-store retrieval. Report retrieval relevance and grounded answer correctness separately, alongside task completion, required clarification/escalation, unsafe action rate and cost; record exact model, commit, fixture, expected/actual. Report measured results only. Mock and live tests separated.
 
 ## 11. Technical design constraints
 
-- Shared application and database; one store per independent Owner account, Staff associated with that store only, one active LINE OA per store. No store switcher. Verify full isolation with at least two synthetic stores.
+- Shared application and database with separate platform and store administration and authorization. One store per independent Store Owner account, Store Staff associated with that store only, one active LINE OA per store. Verify isolation with at least two synthetic stores.
 - Canonical SKU inventory, exact THB amounts, price snapshots, fixed shipping fees, and default 30-minute reservations.
 - Explicit customer or authorized staff confirmation; Owner-only verification of bank transfers. Payment exceptions require human review.
 - Reply-only LINE integration; no unsolicited notification claims.
@@ -271,5 +306,6 @@ Proposed AI evaluation: small synthetic conversation suite covering FAQ, availab
 - Use synthetic data for development and demonstrations. Define privacy, retention and access policies before using actual customer data.
 - Keep shared customer, channel, knowledge, AI and support modules independent of commerce-specific workflows.
 - Use one configurable LLM provider and an embedding model, store-scoped RAG in PostgreSQL/pgvector, and scoped business tools. Validate pgvector support in the target database and the real embedding/retrieval path before release; no extra paid infrastructure without authorization.
+- Use a modular monolith and the existing database. Public storefronts, payment gateways, automated refunds, carrier APIs, ERP and subscription billing are outside this release scope.
 - Maintain a clear distinction between proposed functionality, implemented functionality and verified results.
 
