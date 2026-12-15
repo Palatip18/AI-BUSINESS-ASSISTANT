@@ -1,0 +1,22 @@
+{
+  "name": "ai-business-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter web --filter api dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter web --filter api test",
+    "test:e2e": "pnpm --filter e2e test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.10.2"
+  }
+}

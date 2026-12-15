@@ -1,0 +1,105 @@
+{
+  "date": "2026-12-15",
+  "branch": "review/checkpoint-20261215",
+  "base": "1a846a6",
+  "typecheck": "PASS (API, web, E2E, Prisma scripts)",
+  "lint": "PASS",
+  "build": "PASS",
+  "api_unit": {
+    "passed": 209,
+    "suites": 16
+  },
+  "database": {
+    "provider": "real local PostgreSQL + pgvector",
+    "passed": 208,
+    "suites": 17
+  },
+  "web_unit": {
+    "files": 7,
+    "passed": 35
+  },
+  "e2e": {
+    "database": "dedicated isolated review test DB",
+    "passed": 20,
+    "providers": "MOCK",
+    "project": "Chromium desktop"
+  },
+  "credit_regressions": {
+    "passed": 19
+  },
+  "secrets": {
+    "line_scoped_mock_allowance": 1,
+    "tool": "Gitleaks 8.30.1",
+    "source": "PASS",
+    "historical_commits_scanned": 23,
+    "history": "PASS"
+  },
+  "recovery": {
+    "snapshot_files": 257,
+    "original_files_changed": 0
+  },
+  "importer_dry_run": "PASS (no DB connection)",
+  "release_acceptance": "NOT GRANTED; FR-09.04 partial; live integrations unverified",
+  "local_evidence_sha256": [
+    {
+      "File": "typecheck.log",
+      "SHA256": "11060b98e52259675ad1013f8b204bc2021abe4430e6faf86fb612f0c90678e3"
+    },
+    {
+      "File": "lint.log",
+      "SHA256": "909a0eb0180cebfc3640b556e1c9d1800af96d97d062a4ec23ba6227b88319f2"
+    },
+    {
+      "File": "unit.log",
+      "SHA256": "cd1240ff04b31ab405eaf883e3f2089e0989d371fc8b33e911f134672598db1f"
+    },
+    {
+      "File": "database.log",
+      "SHA256": "30216afaec29d606efd3bf15ed69da74001983b38512ef6e037926e4e2b84c45"
+    },
+    {
+      "File": "e2e.log",
+      "SHA256": "e7ecb015aa97af9c367d9bef3cb6dd2b92c6bc9ce722ffd019dd1c007efd750d"
+    },
+    {
+      "File": "build.log",
+      "SHA256": "39529883d6911803d66e3ca72ae63faf5bd34a384ec62d177b17dc92a0406bfb"
+    },
+    {
+      "File": "credit-red.log",
+      "SHA256": "611b1493c053b05f0b690e7e41d9df0e982137db52bd2379dea731608df4071a"
+    },
+    {
+      "File": "credit-green.log",
+      "SHA256": "1302b355dc97bc6e1126069d3d086ee9ad9eff9e5dbafd7f8eadd7c022bd85bb"
+    },
+    {
+      "File": "concurrency-red.log",
+      "SHA256": "a0d11578f313d21de64e7f88fd0239c93e3910cada9d1e343a5ae6f4c70397ab"
+    },
+    {
+      "File": "concurrency-green.log",
+      "SHA256": "064f6d7222805abd2aa2dd62e64c894ec9c41f2ffe745e05d0eb81ff864bdc5b"
+    },
+    {
+      "File": "malformed-red.log",
+      "SHA256": "4db7f807a4b2667d768af5a752b6e859212999087aff6dec663f2f0667538353"
+    },
+    {
+      "File": "malformed-green.log",
+      "SHA256": "c3854b66a5b0c0518eaedd78127d6a80e21f6507093286ae1cb92ddd10ce9fea"
+    },
+    {
+      "File": "secrets-source-final.log",
+      "SHA256": "e085e6eedc75e3ea6cc92d10718b1b032fdf7050e44069606f6d4fea12ccf9a2"
+    },
+    {
+      "File": "secrets-history.log",
+      "SHA256": "956051b8a857cc2ea70927fc0b22e584b47780dc2c48f1d91dd0d11386452f33"
+    },
+    {
+      "File": "import-dry-run.log",
+      "SHA256": "23b1e209a6c87bdeaad6e7e674191aae5c71669b4271a8bdf6c9c178ea97aaf1"
+    }
+  ]
+}

@@ -1,0 +1,1316 @@
+// AI Business Assistant — Phase 1 database schema.
+// Source: approved Data Dictionary (TASK 002, 49 entities / 130 relationships) and SRS v1.0.
+// Tenant-scoped tables reference tenant-scoped parents with composite (merchant_id, id) foreign keys,
+// so a row can never point at another store's row. Constraints Prisma cannot express (CHECK, exclusion,
+// triggers, row-level security, grants) live in the SQL migrations under prisma/migrations.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions", "partialIndexes"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [citext, vector, btree_gist]
+}
+
+// ===================== Identity =====================
+
+model UserAccount {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email          String   @db.Citext
+  passwordHash   String?  @map("password_hash")
+  sessionVersion BigInt   @default(1) @map("session_version")
+  status         String   @default("ACTIVE")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  providerIdentityAsUsers       ProviderIdentity[] @relation("ProviderIdentity_user")
+  platformRoleAsUsers           PlatformRole[]     @relation("PlatformRole_user")
+  platformInviteAsInviters      PlatformInvite[]   @relation("PlatformInvite_inviter")
+  platformInviteAsAcceptedUsers PlatformInvite[]   @relation("PlatformInvite_acceptedUser")
+  merchantAsOwner               Merchant?          @relation("Merchant_owner")
+  merchantMemberAsUsers         MerchantMember[]   @relation("MerchantMember_user")
+  creditLedgerAsActorUsers      CreditLedger[]     @relation("CreditLedger_actorUser")
+  auditLogAsActorUsers          AuditLog[]         @relation("AuditLog_actorUser")
+
+  @@unique([email])
+  @@map("user_accounts")
+}
+
+model ProviderIdentity {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  issuer   String
+  subject  String
+  linkedAt DateTime @default(now()) @map("linked_at") @db.Timestamptz(6)
+
+  user UserAccount @relation("ProviderIdentity_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([issuer, subject])
+  @@index([userId])
+  @@map("provider_identities")
+}
+
+model PlatformRole {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  role      String
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  user                          UserAccount   @relation("PlatformRole_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creditTopUpAsReviewedByRoles  CreditTopUp[] @relation("CreditTopUp_reviewedByRole")
+  serviceRateAsPublishedByRoles ServiceRate[] @relation("ServiceRate_publishedByRole")
+
+  @@unique([userId], where: raw("revoked_at IS NULL"))
+  @@unique([role], where: raw("role = 'PLATFORM_OWNER' AND revoked_at IS NULL"))
+  @@index([userId])
+  @@map("platform_roles")
+}
+
+model PlatformInvite {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inviterId      String    @map("inviter_id") @db.Uuid
+  acceptedUserId String?   @map("accepted_user_id") @db.Uuid
+  email          String    @db.Citext
+  tokenHash      Bytes     @map("token_hash")
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt         DateTime? @map("used_at") @db.Timestamptz(6)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  inviter      UserAccount  @relation("PlatformInvite_inviter", fields: [inviterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  acceptedUser UserAccount? @relation("PlatformInvite_acceptedUser", fields: [acceptedUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tokenHash])
+  @@index([inviterId])
+  @@index([acceptedUserId])
+  @@map("platform_invites")
+}
+
+model Merchant {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId   String   @map("owner_id") @db.Uuid
+  name      String
+  slug      String
+  timezone  String   @default("Asia/Bangkok")
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  owner                         UserAccount           @relation("Merchant_owner", fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  merchantMembers               MerchantMember[]      @relation("MerchantMember_merchant")
+  merchantInvites               MerchantInvite[]      @relation("MerchantInvite_merchant")
+  merchantSettings              MerchantSettings?     @relation("MerchantSettings_merchant")
+  salesChannels                 SalesChannel[]        @relation("SalesChannel_merchant")
+  lineCredentials               LineCredential[]      @relation("LineCredential_merchant")
+  webhookEvents                 WebhookEvent[]        @relation("WebhookEvent_merchant")
+  customers                     Customer[]            @relation("Customer_merchant")
+  customerIdentitys             CustomerIdentity[]    @relation("CustomerIdentity_merchant")
+  conversations                 Conversation[]        @relation("Conversation_merchant")
+  messages                      Message[]             @relation("Message_merchant")
+  products                      Product[]             @relation("Product_merchant")
+  productVariants               ProductVariant[]      @relation("ProductVariant_merchant")
+  inventorys                    Inventory[]           @relation("Inventory_merchant")
+  stockMovements                StockMovement[]       @relation("StockMovement_merchant")
+  orders                        Order[]               @relation("Order_merchant")
+  orderItems                    OrderItem[]           @relation("OrderItem_merchant")
+  orderConfirmations            OrderConfirmation[]   @relation("OrderConfirmation_merchant")
+  stockReservations             StockReservation[]    @relation("StockReservation_merchant")
+  orderEvents                   OrderEvent[]          @relation("OrderEvent_merchant")
+  evidenceFiles                 EvidenceFile[]        @relation("EvidenceFile_merchant")
+  payments                      Payment[]             @relation("Payment_merchant")
+  paymentVerifications          PaymentVerification[] @relation("PaymentVerification_merchant")
+  shippingRecords               ShippingRecord[]      @relation("ShippingRecord_merchant")
+  knowledgeDocuments            KnowledgeDocument[]   @relation("KnowledgeDocument_merchant")
+  knowledgeItems                KnowledgeItem[]       @relation("KnowledgeItem_merchant")
+  knowledgeChunks               KnowledgeChunk[]      @relation("KnowledgeChunk_merchant")
+  aiRuns                        AiRun[]               @relation("AiRun_merchant")
+  aiRunSources                  AiRunSource[]         @relation("AiRunSource_merchant")
+  aiToolTraces                  AiToolTrace[]         @relation("AiToolTrace_merchant")
+  supportCases                  SupportCase[]         @relation("SupportCase_merchant")
+  supportCaseEvents             SupportCaseEvent[]    @relation("SupportCaseEvent_merchant")
+  creditWallet                  CreditWallet?         @relation("CreditWallet_merchant")
+  creditTopUps                  CreditTopUp[]         @relation("CreditTopUp_merchant")
+  serviceEntitlements           ServiceEntitlement[]  @relation("ServiceEntitlement_merchant")
+  creditHolds                   CreditHold[]          @relation("CreditHold_merchant")
+  usageRecords                  UsageRecord[]         @relation("UsageRecord_merchant")
+  usageChargeLines              UsageChargeLine[]     @relation("UsageChargeLine_merchant")
+  creditLedgers                 CreditLedger[]        @relation("CreditLedger_merchant")
+  reportSchedule                ReportSchedule?       @relation("ReportSchedule_merchant")
+  reportRecipients              ReportRecipient[]     @relation("ReportRecipient_merchant")
+  storeReports                  StoreReport[]         @relation("StoreReport_merchant")
+  reportDeliverys               ReportDelivery[]      @relation("ReportDelivery_merchant")
+  auditLogs                     AuditLog[]            @relation("AuditLog_merchant")
+  operationalAttemptAsMerchants OperationalAttempt[]  @relation("OperationalAttempt_merchant")
+
+  @@unique([ownerId])
+  @@unique([slug])
+  @@map("merchants")
+}
+
+model MerchantMember {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId String    @map("merchant_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  role       String
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant                             Merchant             @relation("MerchantMember_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user                                 UserAccount          @relation("MerchantMember_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  merchantInviteAsInviters             MerchantInvite[]     @relation("MerchantInvite_inviter")
+  merchantInviteAsAcceptedMembers      MerchantInvite[]     @relation("MerchantInvite_acceptedMember")
+  messageAsHumanSenders                Message[]            @relation("Message_humanSender")
+  stockMovementAsActorMembers          StockMovement[]      @relation("StockMovement_actorMember")
+  orderAsCreatedByMembers              Order[]              @relation("Order_createdByMember")
+  orderConfirmationAsActorMembers      OrderConfirmation[]  @relation("OrderConfirmation_actorMember")
+  orderEventAsActorMembers             OrderEvent[]         @relation("OrderEvent_actorMember")
+  evidenceFileAsUploaderMembers        EvidenceFile[]       @relation("EvidenceFile_uploaderMember")
+  paymentAsReviewerMembers             Payment[]            @relation("Payment_reviewerMember")
+  shippingRecordAsUpdatedByMembers     ShippingRecord[]     @relation("ShippingRecord_updatedByMember")
+  knowledgeDocumentAsCreatedByMembers  KnowledgeDocument[]  @relation("KnowledgeDocument_createdByMember")
+  knowledgeItemAsApprovedByMembers     KnowledgeItem[]      @relation("KnowledgeItem_approvedByMember")
+  supportCaseAsAssignedMembers         SupportCase[]        @relation("SupportCase_assignedMember")
+  supportCaseEventAsActorMembers       SupportCaseEvent[]   @relation("SupportCaseEvent_actorMember")
+  creditTopUpAsRequestedByMembers      CreditTopUp[]        @relation("CreditTopUp_requestedByMember")
+  serviceEntitlementAsUpdatedByMembers ServiceEntitlement[] @relation("ServiceEntitlement_updatedByMember")
+  reportScheduleAsUpdatedByMembers     ReportSchedule[]     @relation("ReportSchedule_updatedByMember")
+  reportRecipientAsMembers             ReportRecipient[]    @relation("ReportRecipient_member")
+
+  @@unique([userId], where: raw("revoked_at IS NULL"))
+  @@unique([merchantId], where: raw("role = 'OWNER' AND revoked_at IS NULL"))
+  @@unique([merchantId, id])
+  @@map("merchant_members")
+}
+
+model MerchantInvite {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId       String    @map("merchant_id") @db.Uuid
+  inviterId        String    @map("inviter_id") @db.Uuid
+  acceptedMemberId String?   @map("accepted_member_id") @db.Uuid
+  email            String    @db.Citext
+  tokenHash        Bytes     @map("token_hash")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt           DateTime? @map("used_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  merchant       Merchant        @relation("MerchantInvite_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  inviter        MerchantMember  @relation("MerchantInvite_inviter", fields: [merchantId, inviterId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  acceptedMember MerchantMember? @relation("MerchantInvite_acceptedMember", fields: [merchantId, acceptedMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tokenHash])
+  @@index([merchantId])
+  @@index([merchantId, inviterId])
+  @@index([merchantId, acceptedMemberId])
+  @@map("merchant_invites")
+}
+
+model MerchantSettings {
+  id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId                   String   @map("merchant_id") @db.Uuid
+  aiEnabled                    Boolean  @default(false) @map("ai_enabled")
+  holdMinutes                  Int      @default(30) @map("hold_minutes")
+  salesPolicy                  String?  @map("sales_policy")
+  paymentPolicy                String?  @map("payment_policy")
+  shippingPolicy               String?  @map("shipping_policy")
+  shippingFeeMinor             BigInt?  @map("shipping_fee_minor")
+  freeShippingMinSubtotalMinor BigInt?  @map("free_shipping_min_subtotal_minor")
+  bankInstruction              String?  @map("bank_instruction")
+  updatedAt                    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  merchant Merchant @relation("MerchantSettings_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId])
+  @@map("merchant_settings")
+}
+
+// ===================== LINE Inbox =====================
+
+model SalesChannel {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId          String    @map("merchant_id") @db.Uuid
+  type                String    @default("LINE_OA")
+  webhookBinding      String    @map("webhook_binding") @db.Uuid
+  botUserId           String?   @map("bot_user_id")
+  status              String    @default("PENDING")
+  verifiedAt          DateTime? @map("verified_at") @db.Timestamptz(6)
+  activatedAt         DateTime? @map("activated_at") @db.Timestamptz(6)
+  disconnectedAt      DateTime? @map("disconnected_at") @db.Timestamptz(6)
+  configRevision      Int       @default(1) @map("config_revision")
+  activeRevision      Int?      @map("active_revision")
+  candidateVerifiedAt DateTime? @map("candidate_verified_at") @db.Timestamptz(6)
+
+  merchant                   Merchant           @relation("SalesChannel_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lineCredentialAsChannels   LineCredential[]   @relation("LineCredential_channel")
+  webhookEventAsChannels     WebhookEvent[]     @relation("WebhookEvent_channel")
+  customerIdentityAsChannels CustomerIdentity[] @relation("CustomerIdentity_channel")
+  conversationAsChannels     Conversation[]     @relation("Conversation_channel")
+  reportRecipientAsChannels  ReportRecipient[]  @relation("ReportRecipient_channel")
+
+  @@unique([webhookBinding])
+  @@unique([merchantId], where: raw("status = 'ACTIVE'"))
+  @@unique([botUserId], where: raw("status = 'ACTIVE'"))
+  @@unique([merchantId, id])
+  @@map("sales_channels")
+}
+
+model LineCredential {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId         String    @map("merchant_id") @db.Uuid
+  channelId          String    @map("channel_id") @db.Uuid
+  kind               String
+  revision           Int
+  ciphertext         Bytes
+  nonce              Bytes
+  authTag            Bytes     @map("auth_tag")
+  keyVersion         String    @map("key_version")
+  status             String    @default("PENDING")
+  verifiedAt         DateTime? @map("verified_at") @db.Timestamptz(6)
+  retiredAt          DateTime? @map("retired_at") @db.Timestamptz(6)
+  encryptionRevision Int       @default(1) @map("encryption_revision")
+
+  merchant Merchant     @relation("LineCredential_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  channel  SalesChannel @relation("LineCredential_channel", fields: [merchantId, channelId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([keyVersion, nonce])
+  @@unique([merchantId, channelId, kind, revision])
+  @@unique([channelId, kind], where: raw("status = 'ACTIVE'"))
+  @@map("line_credentials")
+}
+
+model WebhookEvent {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId             String    @map("merchant_id") @db.Uuid
+  channelId              String    @map("channel_id") @db.Uuid
+  providerEventId        String    @map("provider_event_id")
+  destination            String
+  receivedAt             DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  status                 String    @default("PENDING")
+  processedAt            DateTime? @map("processed_at") @db.Timestamptz(6)
+  verifiedConfigRevision Int       @map("verified_config_revision")
+  leaseUntil             DateTime? @map("lease_until") @db.Timestamptz(6)
+
+  merchant                         Merchant            @relation("WebhookEvent_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  channel                          SalesChannel        @relation("WebhookEvent_channel", fields: [merchantId, channelId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  messageAsWebhookEvents           Message[]           @relation("Message_webhookEvent")
+  orderConfirmationAsWebhookEvents OrderConfirmation[] @relation("OrderConfirmation_webhookEvent")
+  supportCaseAsTriggerEvents       SupportCase[]       @relation("SupportCase_triggerEvent")
+
+  @@unique([merchantId, providerEventId])
+  @@unique([merchantId, id])
+  @@index([merchantId, status, receivedAt])
+  @@index([merchantId, channelId])
+  @@map("webhook_events")
+}
+
+model Customer {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId  String    @map("merchant_id") @db.Uuid
+  displayName String?   @map("display_name")
+  phone       String?
+  address     String?
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(6)
+
+  merchant                    Merchant           @relation("Customer_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customerIdentityAsCustomers CustomerIdentity[] @relation("CustomerIdentity_customer")
+  conversationAsCustomers     Conversation[]     @relation("Conversation_customer")
+  orderAsCustomers            Order[]            @relation("Order_customer")
+  supportCaseAsCustomers      SupportCase[]      @relation("SupportCase_customer")
+
+  @@unique([merchantId, id])
+  @@map("customers")
+}
+
+model CustomerIdentity {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId     String   @map("merchant_id") @db.Uuid
+  customerId     String   @map("customer_id") @db.Uuid
+  channelId      String   @map("channel_id") @db.Uuid
+  providerUserId String   @map("provider_user_id")
+  linkedAt       DateTime @default(now()) @map("linked_at") @db.Timestamptz(6)
+
+  merchant Merchant     @relation("CustomerIdentity_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer Customer     @relation("CustomerIdentity_customer", fields: [merchantId, customerId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  channel  SalesChannel @relation("CustomerIdentity_channel", fields: [merchantId, channelId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, channelId, providerUserId])
+  @@index([merchantId, customerId])
+  @@map("customer_identities")
+}
+
+model Conversation {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId String   @map("merchant_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  channelId  String   @map("channel_id") @db.Uuid
+  status     String   @default("OPEN")
+  takeover   Boolean  @default(false)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  merchant                   Merchant      @relation("Conversation_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer                   Customer      @relation("Conversation_customer", fields: [merchantId, customerId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  channel                    SalesChannel  @relation("Conversation_channel", fields: [merchantId, channelId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  messageAsConversations     Message[]     @relation("Message_conversation")
+  orderAsConversations       Order[]       @relation("Order_conversation")
+  aiRunAsConversations       AiRun[]       @relation("AiRun_conversation")
+  supportCaseAsConversations SupportCase[] @relation("SupportCase_conversation")
+
+  @@unique([merchantId, id, customerId])
+  @@unique([merchantId, id])
+  @@index([merchantId, updatedAt])
+  @@index([merchantId, customerId])
+  @@index([merchantId, channelId])
+  @@map("conversations")
+}
+
+model Message {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId        String   @map("merchant_id") @db.Uuid
+  conversationId    String   @map("conversation_id") @db.Uuid
+  webhookEventId    String?  @map("webhook_event_id") @db.Uuid
+  orderId           String?  @map("order_id") @db.Uuid
+  humanSenderId     String?  @map("human_sender_id") @db.Uuid
+  direction         String
+  senderType        String   @map("sender_type")
+  body              String?
+  kind              String
+  deliveryStatus    String   @map("delivery_status")
+  providerMessageId String?  @map("provider_message_id")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant               Merchant        @relation("Message_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  conversation           Conversation    @relation("Message_conversation", fields: [merchantId, conversationId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  webhookEvent           WebhookEvent?   @relation("Message_webhookEvent", fields: [merchantId, webhookEventId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  order                  Order?          @relation("Message_order", fields: [merchantId, orderId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  humanSender            MerchantMember? @relation("Message_humanSender", fields: [merchantId, humanSenderId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  evidenceFileAsMessages EvidenceFile[]  @relation("EvidenceFile_message")
+  aiRunAsTriggerMessages AiRun[]         @relation("AiRun_triggerMessage")
+
+  @@unique([merchantId, conversationId, providerMessageId], where: raw("provider_message_id IS NOT NULL"))
+  @@unique([merchantId, id])
+  @@index([merchantId, conversationId, createdAt])
+  @@index([merchantId, webhookEventId])
+  @@index([merchantId, orderId])
+  @@index([merchantId, humanSenderId])
+  @@map("messages")
+}
+
+// ===================== Catalog and Orders =====================
+
+model Product {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId  String    @map("merchant_id") @db.Uuid
+  name        String
+  category    String?
+  description String?
+  salesUnit   String    @map("sales_unit")
+  status      String    @default("ACTIVE")
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(6)
+
+  merchant                 Merchant         @relation("Product_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  productVariantAsProducts ProductVariant[] @relation("ProductVariant_product")
+
+  @@unique([merchantId, id])
+  @@index([merchantId, status, name], map: "products_merchant_status_name_idx")
+  @@map("products")
+}
+
+model ProductVariant {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId String  @map("merchant_id") @db.Uuid
+  productId  String  @map("product_id") @db.Uuid
+  sku        String
+  label      String
+  options    Json    @default("{}") @db.JsonB
+  priceMinor BigInt  @map("price_minor")
+  isDefault  Boolean @default(false) @map("is_default")
+  status     String  @default("ACTIVE")
+
+  merchant            Merchant    @relation("ProductVariant_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  product             Product     @relation("ProductVariant_product", fields: [merchantId, productId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  inventoryAsVariant  Inventory?  @relation("Inventory_variant")
+  orderItemAsVariants OrderItem[] @relation("OrderItem_variant")
+
+  @@unique([merchantId, sku])
+  @@unique([productId], where: raw("is_default"))
+  @@unique([merchantId, id])
+  @@index([merchantId, productId])
+  @@map("product_variants")
+}
+
+model Inventory {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId  String   @map("merchant_id") @db.Uuid
+  variantId   String   @map("variant_id") @db.Uuid
+  unsoldQty   Int      @default(0) @map("unsold_qty")
+  reservedQty Int      @default(0) @map("reserved_qty")
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  merchant                     Merchant           @relation("Inventory_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant                      ProductVariant     @relation("Inventory_variant", fields: [merchantId, variantId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  stockMovementAsInventorys    StockMovement[]    @relation("StockMovement_inventory")
+  stockReservationAsInventorys StockReservation[] @relation("StockReservation_inventory")
+
+  @@unique([merchantId, variantId])
+  @@unique([merchantId, id])
+  @@map("inventories")
+}
+
+model StockMovement {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId    String   @map("merchant_id") @db.Uuid
+  inventoryId   String   @map("inventory_id") @db.Uuid
+  orderItemId   String?  @map("order_item_id") @db.Uuid
+  actorMemberId String?  @map("actor_member_id") @db.Uuid
+  kind          String
+  unsoldDelta   Int      @map("unsold_delta")
+  reservedDelta Int      @map("reserved_delta")
+  effectKey     String   @map("effect_key")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant    Merchant        @relation("StockMovement_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  inventory   Inventory       @relation("StockMovement_inventory", fields: [merchantId, inventoryId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  orderItem   OrderItem?      @relation("StockMovement_orderItem", fields: [merchantId, orderItemId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  actorMember MerchantMember? @relation("StockMovement_actorMember", fields: [merchantId, actorMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, effectKey])
+  @@index([merchantId, inventoryId])
+  @@index([merchantId, orderItemId])
+  @@index([merchantId, actorMemberId])
+  @@index([merchantId, inventoryId, createdAt], map: "stock_movements_merchant_inventory_created_idx")
+  @@map("stock_movements")
+}
+
+model Order {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId        String    @map("merchant_id") @db.Uuid
+  customerId        String    @map("customer_id") @db.Uuid
+  conversationId    String?   @map("conversation_id") @db.Uuid
+  createdByMemberId String?   @map("created_by_member_id") @db.Uuid
+  number            String
+  state             String    @default("DRAFT")
+  version           Int       @default(1)
+  shippingMinor     BigInt?   @map("shipping_minor")
+  totalMinor        BigInt    @default(0) @map("total_minor")
+  recipientName     String?   @map("recipient_name")
+  phone             String?
+  address           String?
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  archivedAt        DateTime? @map("archived_at") @db.Timestamptz(6)
+
+  merchant                  Merchant            @relation("Order_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer                  Customer            @relation("Order_customer", fields: [merchantId, customerId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  conversation              Conversation?       @relation("Order_conversation", fields: [merchantId, conversationId, customerId], references: [merchantId, id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  createdByMember           MerchantMember?     @relation("Order_createdByMember", fields: [merchantId, createdByMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  messageAsOrders           Message[]           @relation("Message_order")
+  orderItemAsOrders         OrderItem[]         @relation("OrderItem_order")
+  orderConfirmationAsOrders OrderConfirmation[] @relation("OrderConfirmation_order")
+  orderEventAsOrders        OrderEvent[]        @relation("OrderEvent_order")
+  paymentAsOrders           Payment[]           @relation("Payment_order")
+  shippingRecordAsOrder     ShippingRecord?     @relation("ShippingRecord_order")
+  supportCaseAsOrders       SupportCase[]       @relation("SupportCase_order")
+
+  @@unique([merchantId, number])
+  @@unique([merchantId, id, customerId])
+  @@unique([merchantId, id])
+  @@index([merchantId, state, createdAt])
+  @@index([merchantId, customerId, createdAt])
+  @@index([merchantId, conversationId, customerId])
+  @@index([merchantId, createdByMemberId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId        String @map("merchant_id") @db.Uuid
+  orderId           String @map("order_id") @db.Uuid
+  variantId         String @map("variant_id") @db.Uuid
+  skuSnapshot       String @map("sku_snapshot")
+  nameSnapshot      String @map("name_snapshot")
+  salesUnitSnapshot String @map("sales_unit_snapshot")
+  unitPriceMinor    BigInt @map("unit_price_minor")
+  qty               Int
+
+  merchant                     Merchant           @relation("OrderItem_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order                        Order              @relation("OrderItem_order", fields: [merchantId, orderId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  variant                      ProductVariant     @relation("OrderItem_variant", fields: [merchantId, variantId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  stockMovementAsOrderItems    StockMovement[]    @relation("StockMovement_orderItem")
+  stockReservationAsOrderItems StockReservation[] @relation("StockReservation_orderItem")
+
+  @@unique([merchantId, id])
+  @@index([merchantId, orderId])
+  @@index([merchantId, variantId])
+  @@map("order_items")
+}
+
+model OrderConfirmation {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId     String   @map("merchant_id") @db.Uuid
+  orderId        String   @map("order_id") @db.Uuid
+  webhookEventId String?  @map("webhook_event_id") @db.Uuid
+  actorMemberId  String?  @map("actor_member_id") @db.Uuid
+  orderVersion   Int      @map("order_version")
+  summaryHash    Bytes    @map("summary_hash")
+  idempotencyKey String   @map("idempotency_key")
+  confirmedAt    DateTime @default(now()) @map("confirmed_at") @db.Timestamptz(6)
+
+  merchant                        Merchant           @relation("OrderConfirmation_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order                           Order              @relation("OrderConfirmation_order", fields: [merchantId, orderId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  webhookEvent                    WebhookEvent?      @relation("OrderConfirmation_webhookEvent", fields: [merchantId, webhookEventId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  actorMember                     MerchantMember?    @relation("OrderConfirmation_actorMember", fields: [merchantId, actorMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  stockReservationAsConfirmations StockReservation[] @relation("StockReservation_confirmation")
+
+  @@unique([merchantId, orderId, orderVersion])
+  @@unique([merchantId, idempotencyKey])
+  @@unique([webhookEventId])
+  @@unique([merchantId, id])
+  @@index([merchantId, webhookEventId])
+  @@index([merchantId, actorMemberId])
+  @@map("order_confirmations")
+}
+
+model StockReservation {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId     String    @map("merchant_id") @db.Uuid
+  orderItemId    String    @map("order_item_id") @db.Uuid
+  inventoryId    String    @map("inventory_id") @db.Uuid
+  confirmationId String    @map("confirmation_id") @db.Uuid
+  qty            Int
+  state          String    @default("HELD")
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz(6)
+
+  merchant     Merchant          @relation("StockReservation_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderItem    OrderItem         @relation("StockReservation_orderItem", fields: [merchantId, orderItemId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  inventory    Inventory         @relation("StockReservation_inventory", fields: [merchantId, inventoryId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  confirmation OrderConfirmation @relation("StockReservation_confirmation", fields: [merchantId, confirmationId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, confirmationId, orderItemId])
+  @@unique([orderItemId], where: raw("state = 'HELD'"))
+  @@index([merchantId, expiresAt], where: raw("state = 'HELD'"))
+  @@index([merchantId, orderItemId])
+  @@index([merchantId, inventoryId])
+  @@map("stock_reservations")
+}
+
+model OrderEvent {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId     String   @map("merchant_id") @db.Uuid
+  orderId        String   @map("order_id") @db.Uuid
+  actorMemberId  String?  @map("actor_member_id") @db.Uuid
+  type           String
+  oldState       String?  @map("old_state")
+  newState       String   @map("new_state")
+  idempotencyKey String   @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant    Merchant        @relation("OrderEvent_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order       Order           @relation("OrderEvent_order", fields: [merchantId, orderId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  actorMember MerchantMember? @relation("OrderEvent_actorMember", fields: [merchantId, actorMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, idempotencyKey])
+  @@index([merchantId, orderId, createdAt])
+  @@index([merchantId, actorMemberId])
+  @@map("order_events")
+}
+
+// ===================== Payment and Shipping =====================
+
+model EvidenceFile {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId       String    @map("merchant_id") @db.Uuid
+  messageId        String?   @map("message_id") @db.Uuid
+  uploaderMemberId String?   @map("uploader_member_id") @db.Uuid
+  objectKey        String    @map("object_key")
+  contentType      String    @map("content_type")
+  sizeBytes        BigInt    @map("size_bytes")
+  sha256           Bytes?
+  status           String    @default("PENDING")
+  expiresAt        DateTime? @map("expires_at") @db.Timestamptz(6)
+  purgedAt         DateTime? @map("purged_at") @db.Timestamptz(6)
+
+  merchant               Merchant        @relation("EvidenceFile_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  message                Message?        @relation("EvidenceFile_message", fields: [merchantId, messageId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  uploaderMember         MerchantMember? @relation("EvidenceFile_uploaderMember", fields: [merchantId, uploaderMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  paymentAsEvidences     Payment[]       @relation("Payment_evidence")
+  creditTopUpAsEvidences CreditTopUp[]   @relation("CreditTopUp_evidence")
+
+  @@unique([objectKey])
+  @@unique([merchantId, id])
+  @@index([merchantId, messageId])
+  @@index([merchantId, uploaderMemberId])
+  @@map("evidence_files")
+}
+
+model Payment {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId       String    @map("merchant_id") @db.Uuid
+  orderId          String    @map("order_id") @db.Uuid
+  evidenceId       String?   @map("evidence_id") @db.Uuid
+  reviewerMemberId String?   @map("reviewer_member_id") @db.Uuid
+  amountMinor      BigInt?   @map("amount_minor")
+  reference        String?
+  status           String    @default("PENDING_VERIFICATION")
+  confirmedAt      DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  reviewReason     String?   @map("review_reason")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant                      Merchant              @relation("Payment_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order                         Order                 @relation("Payment_order", fields: [merchantId, orderId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  evidence                      EvidenceFile?         @relation("Payment_evidence", fields: [merchantId, evidenceId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  reviewerMember                MerchantMember?       @relation("Payment_reviewerMember", fields: [merchantId, reviewerMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  paymentVerificationAsPayments PaymentVerification[] @relation("PaymentVerification_payment")
+
+  @@unique([orderId], where: raw("status = 'CONFIRMED'"))
+  @@unique([merchantId, reference], where: raw("status = 'CONFIRMED'"))
+  @@unique([merchantId, id])
+  @@index([merchantId, status, createdAt])
+  @@index([merchantId, orderId])
+  @@index([merchantId, evidenceId])
+  @@index([merchantId, reviewerMemberId])
+  @@map("payments")
+}
+
+model PaymentVerification {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId         String    @map("merchant_id") @db.Uuid
+  paymentId          String    @map("payment_id") @db.Uuid
+  usageId            String?   @map("usage_id") @db.Uuid
+  source             String
+  outcome            String
+  providerReference  String?   @map("provider_reference")
+  visibleAmountMinor BigInt?   @map("visible_amount_minor")
+  visibleTransferAt  DateTime? @map("visible_transfer_at") @db.Timestamptz(6)
+  visibleReference   String?   @map("visible_reference")
+  uncertainty        String?
+  idempotencyKey     String    @map("idempotency_key")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant Merchant     @relation("PaymentVerification_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  payment  Payment      @relation("PaymentVerification_payment", fields: [merchantId, paymentId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  usage    UsageRecord? @relation("PaymentVerification_usage", fields: [merchantId, usageId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, idempotencyKey])
+  @@unique([source, providerReference], where: raw("provider_reference IS NOT NULL"))
+  @@index([merchantId, paymentId])
+  @@index([merchantId, usageId])
+  @@map("payment_verifications")
+}
+
+model ShippingRecord {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId        String    @map("merchant_id") @db.Uuid
+  orderId           String    @map("order_id") @db.Uuid
+  updatedByMemberId String?   @map("updated_by_member_id") @db.Uuid
+  carrier           String?
+  trackingCode      String?   @map("tracking_code")
+  status            String    @default("PENDING")
+  shippedAt         DateTime? @map("shipped_at") @db.Timestamptz(6)
+  completedAt       DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  merchant        Merchant        @relation("ShippingRecord_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order           Order           @relation("ShippingRecord_order", fields: [merchantId, orderId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  updatedByMember MerchantMember? @relation("ShippingRecord_updatedByMember", fields: [merchantId, updatedByMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, orderId])
+  @@index([merchantId, updatedByMemberId])
+  @@map("shipping_records")
+}
+
+// ===================== AI Knowledge and Support =====================
+
+model KnowledgeDocument {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId        String   @map("merchant_id") @db.Uuid
+  createdByMemberId String   @map("created_by_member_id") @db.Uuid
+  sourceKey         String   @map("source_key") @db.Uuid
+  version           Int
+  objectKey         String   @map("object_key")
+  filename          String
+  mimeType          String   @map("mime_type")
+  sizeBytes         BigInt   @map("size_bytes")
+  status            String   @default("PENDING")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant                 Merchant        @relation("KnowledgeDocument_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByMember          MerchantMember  @relation("KnowledgeDocument_createdByMember", fields: [merchantId, createdByMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  knowledgeItemAsDocuments KnowledgeItem[] @relation("KnowledgeItem_document")
+
+  @@unique([merchantId, sourceKey, version])
+  @@unique([objectKey])
+  @@unique([merchantId, id])
+  @@index([merchantId, createdByMemberId])
+  @@map("knowledge_documents")
+}
+
+model KnowledgeItem {
+  id                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId               String    @map("merchant_id") @db.Uuid
+  documentId               String?   @map("document_id") @db.Uuid
+  approvedByMemberId       String?   @map("approved_by_member_id") @db.Uuid
+  familyId                 String    @map("family_id") @db.Uuid
+  version                  Int
+  kind                     String
+  title                    String
+  body                     String
+  status                   String    @default("DRAFT")
+  indexStatus              String    @default("PENDING") @map("index_status")
+  isCurrent                Boolean   @default(false) @map("is_current")
+  effectiveFrom            DateTime? @map("effective_from") @db.Timestamptz(6)
+  effectiveTo              DateTime? @map("effective_to") @db.Timestamptz(6)
+  approvedAt               DateTime? @map("approved_at") @db.Timestamptz(6)
+  archivedAt               DateTime? @map("archived_at") @db.Timestamptz(6)
+  publishedIndexGeneration Int?      @map("published_index_generation")
+
+  merchant              Merchant           @relation("KnowledgeItem_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  document              KnowledgeDocument? @relation("KnowledgeItem_document", fields: [merchantId, documentId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  approvedByMember      MerchantMember?    @relation("KnowledgeItem_approvedByMember", fields: [merchantId, approvedByMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  knowledgeChunkAsItems KnowledgeChunk[]   @relation("KnowledgeChunk_item")
+
+  @@unique([merchantId, familyId, version])
+  @@unique([merchantId, familyId], where: raw("is_current"))
+  @@unique([merchantId, id])
+  @@index([merchantId, documentId])
+  @@index([merchantId, approvedByMemberId])
+  @@map("knowledge_items")
+}
+
+model KnowledgeChunk {
+  id                  String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId          String                 @map("merchant_id") @db.Uuid
+  itemId              String                 @map("item_id") @db.Uuid
+  ordinal             Int
+  content             String
+  embedding           Unsupported("vector")? @map("embedding")
+  embeddingModel      String                 @map("embedding_model")
+  embeddingDimensions Int                    @map("embedding_dimensions")
+  contentHash         Bytes                  @map("content_hash")
+  indexedAt           DateTime?              @map("indexed_at") @db.Timestamptz(6)
+  indexGeneration     Int                    @default(1) @map("index_generation")
+
+  merchant            Merchant      @relation("KnowledgeChunk_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  item                KnowledgeItem @relation("KnowledgeChunk_item", fields: [merchantId, itemId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  aiRunSourceAsChunks AiRunSource[] @relation("AiRunSource_chunk")
+
+  @@unique([merchantId, itemId, embeddingModel, indexGeneration, ordinal])
+  @@unique([merchantId, id])
+  @@map("knowledge_chunks")
+}
+
+model AiRun {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId       String    @map("merchant_id") @db.Uuid
+  conversationId   String?   @map("conversation_id") @db.Uuid
+  triggerMessageId String?   @map("trigger_message_id") @db.Uuid
+  reportId         String?   @map("report_id") @db.Uuid
+  status           String
+  model            String
+  intent           String?
+  outcome          String?
+  errorCode        String?   @map("error_code")
+  startedAt        DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt       DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  merchant                 Merchant           @relation("AiRun_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  conversation             Conversation?      @relation("AiRun_conversation", fields: [merchantId, conversationId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  triggerMessage           Message?           @relation("AiRun_triggerMessage", fields: [merchantId, triggerMessageId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  report                   StoreReport?       @relation("AiRun_report", fields: [merchantId, reportId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  aiRunSourceAsRuns        AiRunSource[]      @relation("AiRunSource_run")
+  aiToolTraceAsRuns        AiToolTrace[]      @relation("AiToolTrace_run")
+  supportCaseEventAsAiRuns SupportCaseEvent[] @relation("SupportCaseEvent_aiRun")
+  usageRecordAsRuns        UsageRecord[]      @relation("UsageRecord_run")
+
+  @@unique([merchantId, id])
+  @@index([merchantId, startedAt])
+  @@index([merchantId, conversationId])
+  @@index([merchantId, triggerMessageId])
+  @@index([merchantId, reportId])
+  @@map("ai_runs")
+}
+
+model AiRunSource {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId       String   @map("merchant_id") @db.Uuid
+  runId            String   @map("run_id") @db.Uuid
+  chunkId          String   @map("chunk_id") @db.Uuid
+  rank             Int
+  similarity       Float?   @db.DoublePrecision
+  knowledgeVersion Int      @map("knowledge_version")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant Merchant       @relation("AiRunSource_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  run      AiRun          @relation("AiRunSource_run", fields: [merchantId, runId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  chunk    KnowledgeChunk @relation("AiRunSource_chunk", fields: [merchantId, chunkId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, runId, rank])
+  @@index([merchantId, chunkId])
+  @@map("ai_run_sources")
+}
+
+model AiToolTrace {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId String   @map("merchant_id") @db.Uuid
+  runId      String   @map("run_id") @db.Uuid
+  sequence   Int
+  toolName   String   @map("tool_name")
+  resultRefs Json     @default("{}") @map("result_refs") @db.JsonB
+  outcome    String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant Merchant @relation("AiToolTrace_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  run      AiRun    @relation("AiToolTrace_run", fields: [merchantId, runId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, runId, sequence])
+  @@map("ai_tool_traces")
+}
+
+model SupportCase {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId       String   @map("merchant_id") @db.Uuid
+  customerId       String   @map("customer_id") @db.Uuid
+  conversationId   String?  @map("conversation_id") @db.Uuid
+  orderId          String?  @map("order_id") @db.Uuid
+  triggerEventId   String?  @map("trigger_event_id") @db.Uuid
+  assignedMemberId String?  @map("assigned_member_id") @db.Uuid
+  category         String
+  dedupKey         String   @map("dedup_key")
+  reason           String
+  customerReported String?  @map("customer_reported")
+  verifiedSummary  String?  @map("verified_summary")
+  status           String   @default("OPEN")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant                Merchant           @relation("SupportCase_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer                Customer           @relation("SupportCase_customer", fields: [merchantId, customerId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  conversation            Conversation?      @relation("SupportCase_conversation", fields: [merchantId, conversationId, customerId], references: [merchantId, id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  order                   Order?             @relation("SupportCase_order", fields: [merchantId, orderId, customerId], references: [merchantId, id, customerId], onDelete: Restrict, onUpdate: Restrict)
+  triggerEvent            WebhookEvent?      @relation("SupportCase_triggerEvent", fields: [merchantId, triggerEventId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  assignedMember          MerchantMember?    @relation("SupportCase_assignedMember", fields: [merchantId, assignedMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  supportCaseEventAsCases SupportCaseEvent[] @relation("SupportCaseEvent_case")
+
+  @@unique([merchantId, dedupKey], where: raw("status <> ALL (ARRAY['RESOLVED'::text, 'CLOSED'::text])"))
+  @@unique([merchantId, id])
+  @@index([merchantId, status, createdAt])
+  @@index([merchantId, customerId])
+  @@index([merchantId, conversationId, customerId])
+  @@index([merchantId, orderId, customerId])
+  @@index([merchantId, triggerEventId])
+  @@index([merchantId, assignedMemberId])
+  @@map("support_cases")
+}
+
+model SupportCaseEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId    String   @map("merchant_id") @db.Uuid
+  caseId        String   @map("case_id") @db.Uuid
+  actorMemberId String?  @map("actor_member_id") @db.Uuid
+  aiRunId       String?  @map("ai_run_id") @db.Uuid
+  type          String
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant    Merchant        @relation("SupportCaseEvent_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  case        SupportCase     @relation("SupportCaseEvent_case", fields: [merchantId, caseId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  actorMember MerchantMember? @relation("SupportCaseEvent_actorMember", fields: [merchantId, actorMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  aiRun       AiRun?          @relation("SupportCaseEvent_aiRun", fields: [merchantId, aiRunId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([merchantId, caseId, createdAt])
+  @@index([merchantId, actorMemberId])
+  @@index([merchantId, aiRunId])
+  @@map("support_case_events")
+}
+
+// ===================== Credit Billing =====================
+
+model CreditWallet {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId   String   @map("merchant_id") @db.Uuid
+  balanceMinor BigInt   @default(0) @map("balance_minor")
+  heldMinor    BigInt   @default(0) @map("held_minor")
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  merchant              Merchant       @relation("CreditWallet_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creditTopUpAsWallets  CreditTopUp[]  @relation("CreditTopUp_wallet")
+  creditHoldAsWallets   CreditHold[]   @relation("CreditHold_wallet")
+  creditLedgerAsWallets CreditLedger[] @relation("CreditLedger_wallet")
+
+  @@unique([merchantId])
+  @@unique([merchantId, id])
+  @@map("credit_wallets")
+}
+
+model CreditTopUp {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId          String    @map("merchant_id") @db.Uuid
+  walletId            String    @map("wallet_id") @db.Uuid
+  evidenceId          String?   @map("evidence_id") @db.Uuid
+  requestedByMemberId String    @map("requested_by_member_id") @db.Uuid
+  reviewedByRoleId    String?   @map("reviewed_by_role_id") @db.Uuid
+  mode                String
+  amountMinor         BigInt    @map("amount_minor")
+  state               String    @default("PENDING")
+  externalRef         String?   @map("external_ref")
+  idempotencyKey      String    @map("idempotency_key")
+  reviewedAt          DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant             Merchant       @relation("CreditTopUp_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  wallet               CreditWallet   @relation("CreditTopUp_wallet", fields: [merchantId, walletId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  evidence             EvidenceFile?  @relation("CreditTopUp_evidence", fields: [merchantId, evidenceId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  requestedByMember    MerchantMember @relation("CreditTopUp_requestedByMember", fields: [merchantId, requestedByMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  reviewedByRole       PlatformRole?  @relation("CreditTopUp_reviewedByRole", fields: [reviewedByRoleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creditLedgerAsTopups CreditLedger[] @relation("CreditLedger_topup")
+
+  @@unique([merchantId, idempotencyKey])
+  @@unique([externalRef], where: raw("external_ref IS NOT NULL"))
+  @@unique([merchantId, id])
+  @@index([reviewedByRoleId])
+  @@index([merchantId, walletId])
+  @@index([merchantId, evidenceId])
+  @@index([merchantId, requestedByMemberId])
+  @@map("credit_top_ups")
+}
+
+model ServiceRate {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  publishedByRoleId String    @map("published_by_role_id") @db.Uuid
+  provider          String
+  model             String
+  category          String
+  version           Int
+  unit              String
+  unitsPerPrice     BigInt    @map("units_per_price")
+  priceMinor        BigInt    @map("price_minor")
+  effectiveFrom     DateTime  @map("effective_from") @db.Timestamptz(6)
+  effectiveTo       DateTime? @map("effective_to") @db.Timestamptz(6)
+
+  publishedByRole        PlatformRole      @relation("ServiceRate_publishedByRole", fields: [publishedByRoleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usageChargeLineAsRates UsageChargeLine[] @relation("UsageChargeLine_rate")
+
+  @@unique([provider, model, category, version])
+  @@index([publishedByRoleId])
+  @@map("service_rates")
+}
+
+model ServiceEntitlement {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId        String   @map("merchant_id") @db.Uuid
+  updatedByMemberId String?  @map("updated_by_member_id") @db.Uuid
+  service           String
+  enabled           Boolean  @default(false)
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  merchant        Merchant        @relation("ServiceEntitlement_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  updatedByMember MerchantMember? @relation("ServiceEntitlement_updatedByMember", fields: [merchantId, updatedByMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, service])
+  @@index([merchantId, updatedByMemberId])
+  @@map("service_entitlements")
+}
+
+model CreditHold {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId   String    @map("merchant_id") @db.Uuid
+  walletId     String    @map("wallet_id") @db.Uuid
+  callKey      String    @map("call_key")
+  maximumMinor BigInt    @map("maximum_minor")
+  state        String    @default("HELD")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  settledAt    DateTime? @map("settled_at") @db.Timestamptz(6)
+  leaseUntil   DateTime? @map("lease_until") @db.Timestamptz(6)
+
+  merchant            Merchant       @relation("CreditHold_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  wallet              CreditWallet   @relation("CreditHold_wallet", fields: [merchantId, walletId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  usageRecordAsHold   UsageRecord?   @relation("UsageRecord_hold")
+  creditLedgerAsHolds CreditLedger[] @relation("CreditLedger_hold")
+
+  @@unique([merchantId, callKey])
+  @@unique([merchantId, id])
+  @@index([merchantId, expiresAt], where: raw("state = 'HELD'"))
+  @@index([merchantId, walletId])
+  @@map("credit_holds")
+}
+
+model UsageRecord {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId     String    @map("merchant_id") @db.Uuid
+  holdId         String    @map("hold_id") @db.Uuid
+  runId          String?   @map("run_id") @db.Uuid
+  provider       String
+  model          String
+  providerCallId String?   @map("provider_call_id")
+  status         String
+  chargeMinor    BigInt    @default(0) @map("charge_minor")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  leaseUntil     DateTime? @map("lease_until") @db.Timestamptz(6)
+
+  merchant                    Merchant              @relation("UsageRecord_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  hold                        CreditHold            @relation("UsageRecord_hold", fields: [merchantId, holdId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  run                         AiRun?                @relation("UsageRecord_run", fields: [merchantId, runId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  paymentVerificationAsUsages PaymentVerification[] @relation("PaymentVerification_usage")
+  usageChargeLineAsUsages     UsageChargeLine[]     @relation("UsageChargeLine_usage")
+  creditLedgerAsUsages        CreditLedger[]        @relation("CreditLedger_usage")
+
+  @@unique([merchantId, holdId])
+  @@unique([provider, model, providerCallId], where: raw("provider_call_id IS NOT NULL"))
+  @@unique([merchantId, id])
+  @@index([merchantId, runId])
+  @@map("usage_records")
+}
+
+model UsageChargeLine {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId     String @map("merchant_id") @db.Uuid
+  usageId        String @map("usage_id") @db.Uuid
+  rateId         String @map("rate_id") @db.Uuid
+  category       String
+  reservedUnits  BigInt @default(0) @map("reserved_units")
+  billableUnits  BigInt @default(0) @map("billable_units")
+  unitPriceMinor BigInt @map("unit_price_minor")
+  unitsPerPrice  BigInt @map("units_per_price")
+  chargeMinor    BigInt @default(0) @map("charge_minor")
+
+  merchant Merchant    @relation("UsageChargeLine_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usage    UsageRecord @relation("UsageChargeLine_usage", fields: [merchantId, usageId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  rate     ServiceRate @relation("UsageChargeLine_rate", fields: [rateId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, usageId, category])
+  @@index([rateId])
+  @@map("usage_charge_lines")
+}
+
+model CreditLedger {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId   String   @map("merchant_id") @db.Uuid
+  walletId     String   @map("wallet_id") @db.Uuid
+  topupId      String?  @map("topup_id") @db.Uuid
+  holdId       String?  @map("hold_id") @db.Uuid
+  usageId      String?  @map("usage_id") @db.Uuid
+  actorUserId  String?  @map("actor_user_id") @db.Uuid
+  kind         String
+  balanceDelta BigInt   @map("balance_delta")
+  heldDelta    BigInt   @map("held_delta")
+  effectKey    String   @map("effect_key")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant  Merchant     @relation("CreditLedger_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  wallet    CreditWallet @relation("CreditLedger_wallet", fields: [merchantId, walletId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  topup     CreditTopUp? @relation("CreditLedger_topup", fields: [merchantId, topupId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  hold      CreditHold?  @relation("CreditLedger_hold", fields: [merchantId, holdId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  usage     UsageRecord? @relation("CreditLedger_usage", fields: [merchantId, usageId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  actorUser UserAccount? @relation("CreditLedger_actorUser", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, effectKey])
+  @@index([merchantId, createdAt])
+  @@index([actorUserId])
+  @@index([merchantId, walletId])
+  @@index([merchantId, topupId])
+  @@index([merchantId, holdId])
+  @@index([merchantId, usageId])
+  @@map("credit_ledger_entries")
+}
+
+// ===================== Reports and Audit =====================
+
+model ReportSchedule {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId        String   @map("merchant_id") @db.Uuid
+  updatedByMemberId String?  @map("updated_by_member_id") @db.Uuid
+  enabled           Boolean  @default(false)
+  deliveryEnabled   Boolean  @default(false) @map("delivery_enabled")
+  localTime         DateTime @map("local_time") @db.Time(6)
+  timezone          String   @default("Asia/Bangkok")
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  maxSendsPerRun    Int      @map("max_sends_per_run")
+
+  merchant                   Merchant          @relation("ReportSchedule_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  updatedByMember            MerchantMember?   @relation("ReportSchedule_updatedByMember", fields: [merchantId, updatedByMemberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  reportRecipientAsSchedules ReportRecipient[] @relation("ReportRecipient_schedule")
+  storeReportAsSchedules     StoreReport[]     @relation("StoreReport_schedule")
+
+  @@unique([merchantId])
+  @@unique([merchantId, id])
+  @@index([enabled, localTime])
+  @@index([merchantId, updatedByMemberId])
+  @@map("report_schedules")
+}
+
+model ReportRecipient {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId              String    @map("merchant_id") @db.Uuid
+  scheduleId              String    @map("schedule_id") @db.Uuid
+  memberId                String    @map("member_id") @db.Uuid
+  channelId               String    @map("channel_id") @db.Uuid
+  lineUserId              String    @map("line_user_id")
+  status                  String    @default("PENDING")
+  consentedAt             DateTime? @map("consented_at") @db.Timestamptz(6)
+  verifiedAt              DateTime? @map("verified_at") @db.Timestamptz(6)
+  disabledAt              DateTime? @map("disabled_at") @db.Timestamptz(6)
+  displayLabel            String?   @map("display_label")
+  linkNonceHash           Bytes?    @map("link_nonce_hash")
+  linkExpiresAt           DateTime? @map("link_expires_at") @db.Timestamptz(6)
+  linkUsedAt              DateTime? @map("link_used_at") @db.Timestamptz(6)
+  verifiedChannelRevision Int?      @map("verified_channel_revision")
+
+  merchant                   Merchant         @relation("ReportRecipient_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  schedule                   ReportSchedule   @relation("ReportRecipient_schedule", fields: [merchantId, scheduleId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  member                     MerchantMember   @relation("ReportRecipient_member", fields: [merchantId, memberId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  channel                    SalesChannel     @relation("ReportRecipient_channel", fields: [merchantId, channelId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  reportDeliveryAsRecipients ReportDelivery[] @relation("ReportDelivery_recipient")
+
+  @@unique([merchantId, scheduleId, channelId, lineUserId], where: raw("disabled_at IS NULL"))
+  @@unique([merchantId, id])
+  @@index([merchantId, scheduleId])
+  @@index([merchantId, memberId])
+  @@index([merchantId, channelId])
+  @@map("report_recipients")
+}
+
+model StoreReport {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId          String    @map("merchant_id") @db.Uuid
+  scheduleId          String    @map("schedule_id") @db.Uuid
+  businessDate        DateTime  @map("business_date") @db.Date
+  slotKey             String    @map("slot_key")
+  timezoneSnapshot    String    @map("timezone_snapshot")
+  windowStartAt       DateTime  @map("window_start_at") @db.Timestamptz(6)
+  cutoffAt            DateTime  @map("cutoff_at") @db.Timestamptz(6)
+  metrics             Json      @default("{}") @db.JsonB
+  fulfillmentSnapshot Json      @default("{}") @map("fulfillment_snapshot") @db.JsonB
+  narrative           String?
+  narrativeStatus     String    @default("PENDING") @map("narrative_status")
+  status              String    @default("PENDING")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  leaseUntil          DateTime? @map("lease_until") @db.Timestamptz(6)
+
+  merchant                Merchant         @relation("StoreReport_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  schedule                ReportSchedule   @relation("StoreReport_schedule", fields: [merchantId, scheduleId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  aiRunAsReports          AiRun[]          @relation("AiRun_report")
+  reportDeliveryAsReports ReportDelivery[] @relation("ReportDelivery_report")
+
+  @@unique([merchantId, businessDate, slotKey])
+  @@unique([merchantId, id])
+  @@index([merchantId, createdAt])
+  @@index([merchantId, scheduleId])
+  @@map("store_reports")
+}
+
+model ReportDelivery {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId              String    @map("merchant_id") @db.Uuid
+  reportId                String    @map("report_id") @db.Uuid
+  recipientId             String    @map("recipient_id") @db.Uuid
+  retryKey                String    @map("retry_key") @db.Uuid
+  state                   String    @default("PENDING")
+  attemptCount            Int       @default(0) @map("attempt_count")
+  lastErrorCode           String?   @map("last_error_code")
+  providerRequestId       String?   @map("provider_request_id")
+  sentAt                  DateTime? @map("sent_at") @db.Timestamptz(6)
+  observedChannelRevision Int?      @map("observed_channel_revision")
+  claimUntil              DateTime? @map("claim_until") @db.Timestamptz(6)
+
+  merchant  Merchant        @relation("ReportDelivery_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  report    StoreReport     @relation("ReportDelivery_report", fields: [merchantId, reportId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+  recipient ReportRecipient @relation("ReportDelivery_recipient", fields: [merchantId, recipientId], references: [merchantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, reportId, recipientId])
+  @@unique([retryKey])
+  @@index([merchantId, state])
+  @@index([merchantId, recipientId])
+  @@map("report_deliveries")
+}
+
+model AuditLog {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId   String?  @map("merchant_id") @db.Uuid
+  actorUserId  String?  @map("actor_user_id") @db.Uuid
+  actorScope   String   @map("actor_scope")
+  action       String
+  resourceType String   @map("resource_type")
+  resourceId   String?  @map("resource_id") @db.Uuid
+  outcome      String
+  requestId    String?  @map("request_id")
+  metadata     Json     @default("{}") @db.JsonB
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant  Merchant?    @relation("AuditLog_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorUser UserAccount? @relation("AuditLog_actorUser", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([merchantId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+// ===================== Operational metrics (SRS FR-08.10–13, NFR-06; additive, reviewed) =====================
+
+/// Observed health of a platform service (Design Baseline 1.0.0). Platform only; append-only.
+model ServiceHealthObservation {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  service       String
+  status        String
+  observedAt    DateTime @map("observed_at") @db.Timestamptz(6)
+  latencyMs     Int?     @map("latency_ms")
+  reasonCode    String?  @map("reason_code")
+  source        String   @default("INTERNAL_PROBE")
+  correlationId String   @default(dbgenerated("gen_random_uuid()")) @map("correlation_id") @db.Uuid
+  validUntil    DateTime @map("valid_until") @db.Timestamptz(6)
+  evidenceMode  String   @default("LIVE") @map("evidence_mode")
+  sampleKey     String   @default(dbgenerated("gen_random_uuid()")) @map("sample_key") @db.Uuid
+
+  @@unique([service, evidenceMode, sampleKey], map: "service_health_observations_sample_key")
+  @@index([service, observedAt])
+  @@index([service, evidenceMode, observedAt(sort: Desc), id(sort: Desc)], map: "service_health_observations_lookup_idx")
+  @@map("service_health_observations")
+}
+
+/// One observation of an attempt of a logical operation (Design Baseline 1.0.0). Shared dashboard source.
+/// No content, bodies, secrets or personal data. Append-only.
+model OperationalAttempt {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId    String?   @map("merchant_id") @db.Uuid
+  scope         String
+  operationId   String    @map("operation_id") @db.Uuid
+  attemptNo     Int       @map("attempt_no")
+  observationNo Int       @default(1) @map("observation_no")
+  correlationId String    @default(dbgenerated("gen_random_uuid()")) @map("correlation_id") @db.Uuid
+  service       String
+  operationType String    @map("operation_type")
+  outcome       String
+  reasonCode    String?   @map("reason_code")
+  observedAt    DateTime  @default(now()) @map("observed_at") @db.Timestamptz(6)
+  startedAt     DateTime? @map("started_at") @db.Timestamptz(6)
+  durationMs    BigInt?   @map("duration_ms")
+  evidenceStage String    @default("NONE") @map("evidence_stage")
+
+  merchant Merchant? @relation("OperationalAttempt_merchant", fields: [merchantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([merchantId, service, operationType, operationId, attemptNo, observationNo], map: "operational_attempts_store_key", where: raw("merchant_id IS NOT NULL"))
+  @@unique([service, operationType, operationId, attemptNo, observationNo], map: "operational_attempts_platform_key", where: raw("merchant_id IS NULL"))
+  @@index([merchantId, service, operationType, observedAt(sort: Desc)], map: "operational_attempts_store_time_idx", where: raw("merchant_id IS NOT NULL"))
+  @@index([observedAt(sort: Desc), service, operationType], map: "operational_attempts_platform_time_idx")
+  @@index([correlationId], map: "operational_attempts_correlation_idx")
+  @@map("operational_attempts")
+}
+
+/// Internal platform cost evidence (Design Baseline 1.0.0). Platform Owner only; not a wallet or store charge.
+model PlatformCostObservation {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceType       String   @map("source_type")
+  sourceRef        String   @map("source_ref")
+  category         String
+  granularity      String
+  periodStartAt    DateTime @map("period_start_at") @db.Timestamptz(6)
+  periodEndAt      DateTime @map("period_end_at") @db.Timestamptz(6)
+  observedAt       DateTime @default(now()) @map("observed_at") @db.Timestamptz(6)
+  valueStatus      String   @map("value_status")
+  evidenceMode     String   @map("evidence_mode")
+  amountMinor      BigInt?  @map("amount_minor")
+  currency         String?  @db.Char(3)
+  measuredUnits    Decimal? @map("measured_units") @db.Decimal(24, 8)
+  unit             String?
+  evidenceRevision Int      @default(1) @map("evidence_revision")
+
+  @@unique([evidenceMode, sourceType, sourceRef, category, granularity, evidenceRevision], map: "platform_cost_observations_evidence_key")
+  @@index([evidenceMode, category, periodStartAt(sort: Desc), currency], map: "platform_cost_observations_lookup_idx")
+  @@map("platform_cost_observations")
+}

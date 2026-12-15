@@ -39,3 +39,9 @@ Next.js, NestJS, TypeScript, Tailwind CSS, PostgreSQL, Prisma, pgvector, Swagger
 - [แนวทางการพัฒนาระบบ](AGENTS.md)
 
 **สถานะ:** กำหนดข้อกำหนดรุ่นแรก อยู่ระหว่างเตรียมการพัฒนาและตรวจสอบการใช้งาน ใช้ข้อมูลจำลองในการสาธิต
+
+
+## Documentation
+- [Setup](docs/SETUP.md) · [API reference](docs/API.md) · [Data flows](docs/DATAFLOW.md) · [ASVS L2 control matrix](docs/ASVS-L2-MATRIX.md)
+- Requirements: [SRS v1.0 (TH)](docs/AI_BUSINESS_ASSISTANT_SRS_v1.0.md), [SRS v1.0 (EN)](docs/AI_BUSINESS_ASSISTANT_SRS_v1.0_EN.md)
+- Review checkpoint: [QA results and known issues](docs/qa/CHECKPOINT-20261215.md), [145-item requirement audit](docs/REQUIREMENT-AUDIT-145.md), [Learning Pack](docs/learning/README.md)

@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+docs/
+.internal/
+apps/api/src/generated/
+/*.md
