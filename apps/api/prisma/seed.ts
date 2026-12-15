@@ -474,7 +474,7 @@ async function seedStore(s: StoreSpec) {
               merchantId,
               conversationId,
               direction: "OUTBOUND",
-              senderType: "HUMAN",
+              senderType: "STAFF",
               humanSenderId: staffMember,
               body: "Yes, we have it. Would you like to order?",
               kind: "TEXT",
