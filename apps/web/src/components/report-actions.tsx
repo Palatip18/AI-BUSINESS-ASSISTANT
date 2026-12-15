@@ -134,6 +134,21 @@ export function ScheduleManager({
     router.refresh();
   }
 
+  const [linkHint, setLinkHint] = useState<string | null>(null);
+  async function requestCode(id: string) {
+    setBusy(true);
+    setError(null);
+    const res = await sendJson("POST", `/store/reports/recipients/${id}/link-code`, {}, csrfToken);
+    setBusy(false);
+    if (!res.ok) {
+      return setError(
+        res.status === 404 ? "ขอรหัสได้เฉพาะสมาชิกที่เป็นเจ้าของรายการนี้เท่านั้น" : res.message,
+      );
+    }
+    const d = res.data as { code: string };
+    setLinkHint(`ส่งข้อความ LINK ${d.code} ไปที่ LINE OA ของร้านภายใน 15 นาที (ใช้ได้ครั้งเดียว)`);
+  }
+
   async function remove(id: string, name: string) {
     if (!window.confirm(`ลบผู้รับ ${name} ใช่หรือไม่`)) return;
     setBusy(true);
@@ -211,6 +226,11 @@ export function ScheduleManager({
           <p className="text-muted-foreground">ยังไม่มีผู้รับรายงาน</p>
         ) : (
           <ul className="flex flex-col gap-2">
+            {linkHint ? (
+              <li role="status" className="rounded-lg border p-3 text-sm font-medium">
+                {linkHint}
+              </li>
+            ) : null}
             {data.recipients.map((r) => {
               const name = r.displayLabel || r.lineUserId;
               return (
@@ -232,6 +252,18 @@ export function ScheduleManager({
                       </span>
                     )}
                   </span>
+                  {r.status === "PENDING" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      aria-label={`ขอรหัสเชื่อม LINE ของ ${name}`}
+                      onClick={() => requestCode(r.id)}
+                    >
+                      ขอรหัสเชื่อม LINE
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="outline"
