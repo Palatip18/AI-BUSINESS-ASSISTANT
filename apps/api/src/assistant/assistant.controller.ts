@@ -72,7 +72,7 @@ export class AssistantController {
   @StoreRoles("OWNER", "STAFF")
   @Get("conversations")
   list(@CurrentActor() actor: StoreActor, @Query() q: Record<string, string>) {
-    const p = pageQuery.parse(q);
+    const p = new ZodBody(pageQuery).transform(q);
     return this.inbox.conversations(actor, p.page, p.pageSize, { filter: p.filter, q: p.q });
   }
 
