@@ -7,11 +7,13 @@ Verified describes exercised local behavior. Live LINE, OpenAI, Google and R2 ac
 | Status | Count |
 |---|---|
 | Blocked by External Services | 14 |
-| Implemented & Verified | 79 |
-| Partially Implemented | 35 |
+| Implemented & Verified | 83 |
+| Partially Implemented | 31 |
 | Implemented but Mock Only | 16 |
 | Not Implemented | 1 |
 | **Total** | **145** |
+
+Post-merge update (integration/reconcile-checkpoint-20261215): FR-01.07, FR-05.03, BR-07 and AC-09 move from Partial to Verified on the strength of three DB specs run against the merged tree (20 suites, 217/217). Live-service items are unchanged.
 
 FR-09.04 changes from Verified to Partial: SAVEPOINT recovery, duplicate prevention, conservative malformed-usage holds and ledger consistency are tested, but automated provider reconciliation and correction tooling do not exist. Duplicate attribution and crash-before-marker recovery remain open.
 
@@ -23,7 +25,7 @@ FR-09.04 changes from Verified to Partial: SAVEPOINT recovery, duplicate prevent
 | FR-01.04 | Tenancy | Implemented & Verified | P1 | apps/api/prisma/schema.prisma + migrations, apps/api/src/database/* | integrity.db-spec, access-matrix | - | - |
 | FR-01.05 | Auth | Blocked by External Services | P2 | apps/api/src/auth/*, apps/web/src/app/login\|register | auth.db-spec, auth.guard.spec, session-token.spec, password.spec, e2e auth | Google identity linking untested live | Live Google OAuth client |
 | FR-01.06 | LINE | Implemented but Mock Only | P1 | apps/api/src/line/*, apps/web/src/app/dashboard/line | line.db-spec, line-signature.spec, line-events.spec, credential-crypto.spec, e2e line | Connect/verify only with MOCK LINE client | Owner LINE OA credentials (x2) for a live run |
-| FR-01.07 | Platform | Partially Implemented | P2 | apps/api/src/platform/*, apps/web/src/app/platform/* | store.db-spec, integrity.db-spec | Platform invite expiry/single-use not asserted | Add platform invite expiry + reuse test |
+| FR-01.07 | Platform | Implemented & Verified | P2 | apps/api/src/platform/*, apps/web/src/app/platform/* | store.db-spec, integrity.db-spec, platform-invite.db-spec | - | - |
 | FR-01.08 | Platform | Partially Implemented | P2 | apps/api/src/platform/*, apps/web/src/app/platform/* | store.db-spec, access-matrix | Platform Staff minimal-data limits not fully asserted | Extend access matrix to platform routes |
 | FR-02.01 | Catalog | Implemented & Verified | P1 | apps/api/src/inventory/*, apps/web/src/app/dashboard/products | catalog.db-spec, e2e catalog | - | - |
 | FR-02.02 | Catalog | Implemented & Verified | P1 | apps/api/src/inventory/*, apps/web/src/app/dashboard/products | catalog.db-spec, e2e catalog, integrity.db-spec | - | - |
@@ -49,7 +51,7 @@ FR-09.04 changes from Verified to Partial: SAVEPOINT recovery, duplicate prevent
 | FR-04.13 | Uploads | Implemented & Verified | P1 | apps/api/src/knowledge/*, apps/api/src/ai/embedding.ts, apps/web/src/app/dashboard/knowledge | knowledge.db-spec, extract.spec, chunker.spec, e2e knowledge | Thai PDF text order flagged for review (pdf.js limitation) | Owner review step (implemented) |
 | FR-05.01 | Orders | Implemented & Verified | P1 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | - | - |
 | FR-05.02 | Orders | Implemented & Verified | P1 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | - | - |
-| FR-05.03 | Orders | Partially Implemented | P2 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | Post-reservation edit rejection not explicitly tested | Add test |
+| FR-05.03 | Orders | Implemented & Verified | P2 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders, order-rules.db-spec | - | - |
 | FR-05.04 | Reservations | Implemented & Verified | P1 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | - | - |
 | FR-05.05 | Orders | Partially Implemented | P2 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | Order timeline (OrderEvent) not asserted | Add event timeline assertion |
 | FR-05.06 | Fulfilment | Implemented & Verified | P1 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | - | - |
@@ -91,7 +93,7 @@ FR-09.04 changes from Verified to Partial: SAVEPOINT recovery, duplicate prevent
 | BR-04 | Rules | Implemented & Verified | P1 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders, assistant.db-spec (14), tools.spec, e2e inbox | - | - |
 | BR-05 | Rules | Implemented & Verified | P1 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | - | - |
 | BR-06 | Rules | Partially Implemented | P2 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | Provider add-on path absent | Depends on FR-06.06 |
-| BR-07 | Rules | Partially Implemented | P2 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | Arbitrary status jump rejection not explicit | Add test |
+| BR-07 | Rules | Implemented & Verified | P2 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders, order-rules.db-spec | - | - |
 | BR-08 | Rules | Implemented but Mock Only | P1 | apps/api/src/assistant/*, apps/api/src/ai/llm.ts, apps/web/src/app/dashboard/inbox\|cases | assistant.db-spec (14), tools.spec, e2e inbox | Ambiguity handling depends on live model | OPENAI_API_KEY + Owner choice of OPENAI_CHAT_MODEL |
 | BR-09 | Rules | Implemented & Verified | P1 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders, assistant.db-spec (14), tools.spec, e2e inbox | - | - |
 | BR-10 | Rules | Implemented & Verified | P1 | apps/api/src/assistant/*, apps/api/src/ai/llm.ts, apps/web/src/app/dashboard/inbox\|cases | assistant.db-spec (14), tools.spec, e2e inbox | - | - |
@@ -135,7 +137,7 @@ FR-09.04 changes from Verified to Partial: SAVEPOINT recovery, duplicate prevent
 | AC-06 | Acceptance | Implemented & Verified | P1 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders, assistant.db-spec (14), tools.spec, e2e inbox | - | - |
 | AC-07 | Acceptance | Implemented & Verified | P1 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | - | - |
 | AC-08 | Acceptance | Implemented & Verified | P1 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | - | - |
-| AC-09 | Acceptance | Partially Implemented | P2 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders | Customer-only tracking visibility untested | Add get_my_orders isolation test |
+| AC-09 | Acceptance | Implemented & Verified | P2 | apps/api/src/orders/*, apps/web/src/app/dashboard/orders | orders.db-spec, quote.spec, e2e orders, my-orders-isolation.db-spec | - | - |
 | AC-10 | Acceptance | Implemented & Verified | P1 | apps/api/src/assistant/*, apps/api/src/ai/llm.ts, apps/web/src/app/dashboard/inbox\|cases | assistant-extra.db-spec (other chat answered, one case) | - | - |
 | AC-11 | Acceptance | Implemented & Verified | P1 | apps/api/src/assistant/*, apps/api/src/ai/llm.ts, apps/web/src/app/dashboard/inbox\|cases | assistant.db-spec (14), tools.spec, e2e inbox | - | - |
 | AC-12 | Acceptance | Partially Implemented | P1 | apps/api/src/dashboard/*, apps/web/src/app/dashboard, platform | reports.db-spec (dashboard), e2e dashboards | Restart persistence + date filter totals not together | Add test with data |

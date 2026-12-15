@@ -70,3 +70,19 @@ An initial scan found three generic-api-key matches in synthetic LINE fixtures: 
 Only the authorized review branch may be committed/pushed. No force push, merge to main, deployment, additional paid provider call or feature outside SRS was performed. Public product evidence and an updated learning pack are included; private orchestration/account information is excluded. See `git show --stat` for the full recovered checkpoint file inventory and the handover report for source-snapshot-relative changes and final commit SHA.
 
 Machine-readable results and evidence digests: [verification JSON](checkpoint-20261215-verification.json). An inherited blank line at EOF in the initial migration is reported by git diff --check; it was preserved to avoid changing an applied migration checksum.
+
+## Post-merge verification (integration/reconcile-checkpoint-20261215)
+
+Baseline `8fce156` plus three additive DB specs (order-rules, platform-invite, my-orders isolation). The credit engine and its regression tests are the stricter `8fce156` versions; the earlier looser duplicate-charge variant was not carried over. Results below were produced on the merged tree, not carried over from earlier runs.
+
+| Check | Result |
+|---|---|
+| Typecheck (api incl. prisma scripts, web) | clean |
+| Lint (api, web) | clean |
+| Unit: api / web | 209/209 (16 suites) / 35/35 (7 files) |
+| DB integration (`test:db`) | 217/217, 20 suites; no `client.query` deprecation |
+| E2E (Playwright) | 20/20 |
+| Secret scan (pattern scan of 269 tracked files; no gitleaks installed) | no findings; no env/credential files tracked |
+| Billing integrity | duplicate provider call id charges zero, flags PENDING_RECONCILIATION, releases the hold, retry is idempotent; concurrent settlement/release, expiry and indeterminate paths pass |
+
+Limits: pattern scan is not a full SAST/dependency review; all provider calls were mocks (no live OpenAI/LINE/Google/R2). Playwright logged a WebServer stream-abort message at teardown; the tests themselves passed.
