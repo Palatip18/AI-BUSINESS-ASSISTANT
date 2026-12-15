@@ -14,7 +14,6 @@ import {
   login,
   ORIGIN,
   ownerWithStore,
-  PASSWORD,
   register,
   type Session,
   startApp,

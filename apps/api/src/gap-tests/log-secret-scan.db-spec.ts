@@ -76,7 +76,7 @@ function startCapture(): Capture {
   }
   for (const stream of [process.stdout, process.stderr]) {
     spies.push(
-      jest.spyOn(stream, "write").mockImplementation(((
+      jest.spyOn(stream, "write").mockImplementation((
         chunk: string | Uint8Array,
         ...rest: unknown[]
       ) => {
@@ -84,7 +84,7 @@ function startCapture(): Capture {
         const cb = rest.find((x) => typeof x === "function") as (() => void) | undefined;
         cb?.();
         return true;
-      }) as unknown as typeof stream.write),
+      }),
     );
   }
   return {

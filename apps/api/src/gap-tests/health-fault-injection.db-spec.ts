@@ -18,7 +18,6 @@ import { HealthProbeService } from "../metrics/health-probe.service.js";
 import { MetricsService } from "../metrics/metrics.service.js";
 import {
   as,
-  ORIGIN,
   register,
   type Session,
   startApp,
@@ -60,6 +59,7 @@ async function withQueryRawOverride(
   replacement: () => Promise<unknown>,
   fn: () => Promise<void>,
 ): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- test double replaces and restores the method
   const original = prisma.$queryRaw;
   (prisma as unknown as { $queryRaw: () => Promise<unknown> }).$queryRaw = replacement;
   try {
@@ -127,7 +127,7 @@ describe("AC-35 health probe, stale observations and controlled failure reasons"
   it("FAULT INJECTION (test-only Prisma.$queryRaw override): healthy -> DEGRADED PGVECTOR_MISSING -> recovery to OPERATIONAL", async () => {
     // Fault 1: PostgreSQL answers but the pgvector extension is reported missing.
     await withQueryRawOverride(
-      async () => [{ vector: false }],
+      () => Promise.resolve([{ vector: false }]),
       async () => {
         await health.probe();
       },
@@ -156,9 +156,10 @@ describe("AC-35 health probe, stale observations and controlled failure reasons"
     const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
     try {
       await withQueryRawOverride(
-        async () => {
-          throw new Error(`connection refused ${secretMarker}\n    at faultInjectedProbe (secret.ts:1:1)`);
-        },
+        () =>
+          Promise.reject(
+            new Error(`connection refused ${secretMarker}\n    at faultInjectedProbe (secret.ts:1:1)`),
+          ),
         async () => {
           // Probe resolves (does not crash the process) and only writes a generic warning.
           await expect(health.probe()).resolves.toBeUndefined();
