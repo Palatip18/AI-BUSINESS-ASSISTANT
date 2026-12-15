@@ -68,6 +68,12 @@ export class ReportsController {
     return this.reports.addRecipient(actor, body);
   }
 
+  @StoreRoles("OWNER", "STAFF")
+  @Post("recipients/:id/link-code")
+  linkCode(@CurrentActor() actor: StoreActor, @Param("id", ParseUUIDPipe) id: string) {
+    return this.reports.createLinkCode(actor, id);
+  }
+
   @StoreRoles("OWNER")
   @Delete("recipients/:id")
   @HttpCode(204)

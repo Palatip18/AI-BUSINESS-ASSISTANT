@@ -1,3 +1,4 @@
+import { handleLinkCommand } from "./recipient-link.js";
 import { randomUUID } from "node:crypto";
 import {
   ForbiddenException,
@@ -522,6 +523,22 @@ export class LineService {
             data: { status: "IGNORED", processedAt: new Date() },
           });
           return null;
+        }
+        if (ev.message.kind === "text" && ev.message.text) {
+          const handled = await handleLinkCommand(tx, {
+            merchantId,
+            channelId,
+            revision,
+            lineUserId: ev.userId,
+            text: ev.message.text,
+          });
+          if (handled) {
+            await tx.webhookEvent.update({
+              where: { id: event.id },
+              data: { status: "IGNORED", processedAt: new Date() },
+            });
+            return null;
+          }
         }
         const identity = await tx.customerIdentity.findUnique({
           where: {

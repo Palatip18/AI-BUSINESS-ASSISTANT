@@ -1,3 +1,4 @@
+import { newLinkCode } from "../line/recipient-link.js";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -284,6 +285,29 @@ export class ReportsService implements OnModuleInit, OnModuleDestroy {
         outcome: "SUCCESS",
       });
       return r;
+    });
+  }
+
+  /** FR-08.08: a code only the bound, signed-in member may request; it is shown once and stored as a hash. */
+  async createLinkCode(actor: StoreActor, id: string) {
+    return this.prisma.withTenant(actor.merchantId, async (tx) => {
+      await lockStoreActor(tx, actor, ["OWNER", "STAFF"]);
+      const { code, hash, expiresAt } = newLinkCode();
+      const n = await tx.reportRecipient.updateMany({
+        where: { merchantId: actor.merchantId, id, memberId: actor.memberId, disabledAt: null },
+        data: { linkNonceHash: hash, linkExpiresAt: expiresAt, linkUsedAt: null },
+      });
+      if (n.count === 0) throw new NotFoundException();
+      await audit(tx, {
+        merchantId: actor.merchantId,
+        actorUserId: actor.userId,
+        actorScope: "STORE",
+        action: "REPORT_RECIPIENT_LINK_CODE",
+        resourceType: "ReportRecipient",
+        resourceId: id,
+        outcome: "SUCCESS",
+      });
+      return { code, expiresAt, instruction: `Send "LINK ${code}" to the store's LINE OA` };
     });
   }
 
