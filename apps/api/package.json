@@ -15,6 +15,7 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
     "db:seed": "prisma db seed",
+    "test:db:seed": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.db-seed.config.js --runInBand",
     "test:db": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.db.config.js --runInBand",
     "db:validate": "prisma validate",
     "platform:bootstrap": "tsx prisma/bootstrap-platform-owner.ts",

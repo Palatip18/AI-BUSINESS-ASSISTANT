@@ -7,6 +7,8 @@ export default {
   testEnvironment: "node",
   roots: ["<rootDir>/src"],
   testMatch: ["**/*.db-spec.ts"],
+  // The seed spec needs an otherwise empty database: it runs alone via `pnpm test:db:seed`.
+  testPathIgnorePatterns: ["/node_modules/", "seed-repeatable"],
   globalSetup: "<rootDir>/test-db-setup.js",
   extensionsToTreatAsEsm: [".ts"],
   resolver: "<rootDir>/jest.resolver.cjs",
