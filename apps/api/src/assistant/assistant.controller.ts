@@ -52,6 +52,9 @@ const caseQuery = z
 const pageQuery = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(30),
+  // FR-03.03 filters
+  filter: z.enum(["all", "takeover", "openCase"]).default("all"),
+  q: z.string().trim().max(60).optional(),
 });
 
 @ApiTags("inbox")
@@ -70,7 +73,7 @@ export class AssistantController {
   @Get("conversations")
   list(@CurrentActor() actor: StoreActor, @Query() q: Record<string, string>) {
     const p = pageQuery.parse(q);
-    return this.inbox.conversations(actor, p.page, p.pageSize);
+    return this.inbox.conversations(actor, p.page, p.pageSize, { filter: p.filter, q: p.q });
   }
 
   @StoreRoles("OWNER", "STAFF")

@@ -6,13 +6,17 @@ import { PAGE_SIZE, type ConversationList } from "@/lib/inbox";
 import { apiGet } from "@/lib/server-api";
 import { requireScope } from "@/lib/session";
 
-async function Content({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-  const n = Number((await searchParams).page);
+async function Content({ searchParams }: { searchParams: Promise<{ page?: string; filter?: string; q?: string }> }) {
+  const sp = await searchParams;
+  const filter = ["takeover", "openCase"].includes(sp.filter ?? "") ? sp.filter! : "all";
+  const q = (sp.q ?? "").trim().slice(0, 60);
+  const qs = `&filter=${filter}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
+  const n = Number(sp.page);
   const page = Number.isInteger(n) && n >= 1 && n <= 100000 ? n : 1;
   const session = await requireScope("store");
   const isOwner = session.store?.role === "OWNER";
   const res = await apiGet<ConversationList>(
-    `/store/conversations?page=${page}&pageSize=${PAGE_SIZE}`,
+    `/store/conversations?page=${page}&pageSize=${PAGE_SIZE}${qs}`,
   );
   if (!res.ok) return <ErrorBox message="โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่" />;
   const { aiEnabled, total, items } = res.data;
@@ -37,6 +41,21 @@ async function Content({ searchParams }: { searchParams: Promise<{ page?: string
 
       <section aria-labelledby="conv-h" className="flex flex-col gap-3">
         <h2 id="conv-h" className="text-lg font-medium">การสนทนา ({total})</h2>
+        <form method="get" className="flex flex-wrap items-end gap-2 text-sm" role="search">
+          <label className="flex flex-col gap-1">
+            ค้นหาชื่อลูกค้า
+            <input name="q" defaultValue={q} maxLength={60} className="rounded-md border px-2 py-1" />
+          </label>
+          <label className="flex flex-col gap-1">
+            แสดง
+            <select name="filter" defaultValue={filter} className="rounded-md border px-2 py-1">
+              <option value="all">ทั้งหมด</option>
+              <option value="takeover">พนักงานรับช่วง</option>
+              <option value="openCase">มีเคสเปิด</option>
+            </select>
+          </label>
+          <button type="submit" className="rounded-md border px-3 py-1">กรอง</button>
+        </form>
         {items.length === 0 ? (
           <p data-testid="inbox-empty">ยังไม่มีการสนทนา</p>
         ) : (
@@ -62,9 +81,9 @@ async function Content({ searchParams }: { searchParams: Promise<{ page?: string
         )}
         {pages > 1 && (
           <nav aria-label="หน้า" className="flex items-center gap-3 text-sm">
-            {page > 1 && <Link href={`/dashboard/inbox?page=${page - 1}`} className="underline">ก่อนหน้า</Link>}
+            {page > 1 && <Link href={`/dashboard/inbox?page=${page - 1}${qs}`} className="underline">ก่อนหน้า</Link>}
             <span>หน้า {page} / {pages}</span>
-            {page < pages && <Link href={`/dashboard/inbox?page=${page + 1}`} className="underline">ถัดไป</Link>}
+            {page < pages && <Link href={`/dashboard/inbox?page=${page + 1}${qs}`} className="underline">ถัดไป</Link>}
           </nav>
         )}
       </section>
@@ -72,7 +91,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ page?: string
   );
 }
 
-export default function Page({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+export default function Page({ searchParams }: { searchParams: Promise<{ page?: string; filter?: string; q?: string }> }) {
   return (
     <PageShell title="กล่องข้อความ LINE" back={{ href: "/dashboard", label: "กลับ" }}>
       <Suspense fallback={<p>กำลังโหลด...</p>}>

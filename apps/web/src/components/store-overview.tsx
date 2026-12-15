@@ -150,7 +150,7 @@ function Body({ d }: { d: StoreDashboard }) {
         <p className="text-sm">
           AI: <strong>{d.connection.aiEnabled ? "เปิด" : "ปิด"}</strong> | LINE OA:{" "}
           <strong>{line === "NOT_CONNECTED" ? "ยังไม่เชื่อมต่อ" : `สถานะ ${line}`}</strong>{" "}
-          <Link href="/dashboard/line" className="text-primary hover:underline">
+          <Link href="/dashboard/line" className="text-primary underline underline-offset-4">
             ตั้งค่า LINE
           </Link>
         </p>

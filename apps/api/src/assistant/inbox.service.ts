@@ -40,9 +40,21 @@ export class InboxService {
     });
   }
 
-  async conversations(actor: StoreActor, page: number, pageSize: number) {
+  async conversations(
+    actor: StoreActor,
+    page: number,
+    pageSize: number,
+    f: { filter: "all" | "takeover" | "openCase"; q?: string } = { filter: "all" },
+  ) {
     return this.prisma.withTenant(actor.merchantId, async (tx) => {
-      const where = { merchantId: actor.merchantId };
+      const where = {
+        merchantId: actor.merchantId,
+        ...(f.filter === "takeover" ? { takeover: true } : {}),
+        ...(f.filter === "openCase"
+          ? { supportCaseAsConversations: { some: { status: "OPEN" as const } } }
+          : {}),
+        ...(f.q ? { customer: { displayName: { contains: f.q, mode: "insensitive" as const } } } : {}),
+      };
       const rows = await tx.conversation.findMany({
         where,
         orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -63,7 +75,9 @@ export class InboxService {
         },
       });
       const total = await tx.conversation.count({ where });
-      const s = await tx.merchantSettings.findFirst({ where, select: { aiEnabled: true } });
+      const s = await tx.merchantSettings.findFirst({
+        where: { merchantId: actor.merchantId },
+        select: { aiEnabled: true } });
       return {
         aiEnabled: s?.aiEnabled ?? false,
         total,
